@@ -1,0 +1,2041 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>brat_plus</title>
+<!-- шрифты только для ТЕКСТА РОЛИКОВ; сама панель — системный arial -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@700;800&family=Oswald:wght@500;700&family=Montserrat:wght@600;700;800&family=Anton&family=Bebas+Neue&display=swap" rel="stylesheet">
+<style>
+/* слоёный чаркол-монохром: разнесённые тёмные слои, светлый текст, акцент = инверсия (светлый на тёмном) */
+:root{
+  --ink:#e9ece8; --paper:#1b2127; --grey:#13171b; --white:#242c33;
+  --soft:#333d45; --muted:#8b968f; --edge:#4a5560; --green:#e9ece8;
+  --line:1.5px solid var(--edge); --hair:1px solid var(--soft);
+  --mono:ui-monospace,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box;border-radius:0!important}
+html,body{margin:0;height:100%}
+body{
+  font-family:Arial,Helvetica,sans-serif;font-size:16px;color:var(--ink);
+  background:var(--grey);-webkit-font-smoothing:antialiased;
+  touch-action:manipulation;
+}
+button,input,select,textarea{font-family:inherit;color:var(--ink)}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+
+/* ===== раскладка CapCut: лево | центр (сцена+дорожка) | право ===== */
+.app{display:flex;height:100vh;height:100dvh;overflow:hidden}
+.col{background:var(--paper);height:100vh;height:100dvh;display:flex;flex-direction:column;min-height:0}
+.col-left{width:302px;flex:0 0 302px;border-right:var(--line)}
+.col-right{width:346px;flex:0 0 346px;border-left:var(--line)}
+.col-center{flex:1;min-width:0;background:var(--grey);display:flex;flex-direction:column;min-height:0}
+.colhead{padding:13px 16px 9px;display:flex;align-items:center;gap:10px}
+.coltabs{display:flex;gap:6px;flex-wrap:wrap;padding:8px 12px;border-bottom:var(--hair);background:var(--paper)}
+.coltabs .chip{flex:1 1 auto;text-align:center;justify-content:center;min-height:40px;padding:8px 6px;font-size:13px;display:flex;align-items:center}
+.colscroll{flex:1;min-height:0;overflow-y:auto;padding:14px 16px;-webkit-overflow-scrolling:touch}
+.mark-dock{border-top:var(--line);background:var(--paper);padding:11px 14px calc(11px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:9px;flex:0 0 auto}
+.mark-dock .lbl{margin-bottom:5px}
+.mark-dock .chips{gap:6px}
+.mark-dock .chip{padding:7px 10px;min-height:36px;font-size:12.5px}
+.marked{border-top:var(--line);background:var(--paper);padding:10px 14px 8px;flex:0 0 auto}
+.marked .sech{margin:0 0 8px}
+.stage{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;justify-content:safe center;gap:12px;padding:16px;overflow:auto}
+.canvas-box{border:var(--line);background:#000;font-size:0}
+canvas#cv{max-height:54vh;max-width:100%;width:auto;height:auto}
+
+.brand{font-weight:700;font-size:26px;letter-spacing:-.5px;margin:0 0 2px;
+  transform:scaleX(.78);transform-origin:left}
+.brand i{font-style:normal;background:var(--ink);color:var(--paper);padding:0 4px}
+.sub{font-size:12.5px;color:var(--muted);margin:0 0 18px;line-height:1.45}
+
+/* секции */
+.sech{font-weight:800;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);
+  margin:26px 0 12px;border-bottom:var(--hair);padding-bottom:8px}
+.group{margin-bottom:16px}
+.group.muted{opacity:.5} /* размер при включённом авто-подгоне: тянешь ползунок — авто отключится */
+label.lbl{display:flex;justify-content:space-between;align-items:baseline;font-size:13px;font-weight:600;margin-bottom:7px}
+label.lbl b{font-family:var(--mono);font-weight:400;font-size:12.5px;color:var(--muted)}
+/* сдвиг появления: замок + галочка «редактировать вручную» */
+.offlock{display:flex;align-items:center;gap:8px}
+.offlock input[type=range]{flex:1 1 auto;transition:opacity .15s}
+.offlock.locked input[type=range]{opacity:.38;pointer-events:none}
+.offedit{display:inline-flex;align-items:center;gap:5px;flex:0 0 auto;cursor:pointer;
+  font-family:var(--mono);font-size:11px;color:var(--muted);user-select:none;white-space:nowrap}
+.offedit:hover{color:var(--ink)}
+.offedit input{accent-color:var(--ink);cursor:pointer;margin:0}
+label.lbl b.auto{color:var(--ink);font-weight:600}
+textarea,select,input[type=text]{
+  width:100%;background:var(--white);border:var(--hair);padding:11px;font-size:16px;outline-offset:2px}
+textarea{resize:vertical;min-height:70px;line-height:1.4}
+
+/* кнопка «развернуть» в шапке поля текста */
+.txtexp{border:var(--hair);background:var(--white);color:var(--ink);font-family:inherit;font-size:12px;
+  font-weight:600;padding:5px 9px;cursor:pointer;min-height:0;line-height:1;transition:background .1s,color .1s}
+.txtexp:active,.txtexp:hover{background:var(--ink);color:var(--paper)}
+
+/* полноэкранный редактор текста */
+.txtmodal{position:fixed;inset:0;z-index:300;background:rgba(6,9,11,.78);
+  display:flex;align-items:center;justify-content:center;padding:max(20px,env(safe-area-inset-top)) 20px;
+  -webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+.txtmodal-box{width:min(760px,100%);max-height:calc(100vh - 40px);max-height:calc(100dvh - 40px);display:flex;flex-direction:column;
+  background:var(--paper);border:var(--line);padding:16px 16px 14px;box-shadow:0 24px 70px rgba(0,0,0,.7)}
+.txtmodal-head{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.txtmodal-head b{font-weight:800;font-size:15px;letter-spacing:.02em}
+.txtmodal-count{flex:1;font-family:var(--mono);font-size:12px;color:var(--muted);text-align:right}
+.txtmodal-head .btn.small{flex:0 0 auto}
+.txtmodal-x{width:40px;padding:0;font-size:16px;line-height:1}
+#textBig{flex:1;min-height:min(52vh,420px);min-height:min(52dvh,420px);resize:none;background:var(--white);border:var(--hair);
+  padding:16px;font-size:19px;line-height:1.5;outline-offset:2px}
+@media(max-width:899px){
+  .txtmodal{padding:0;align-items:stretch}
+  .txtmodal-box{width:100%;max-height:none;height:100vh;height:100dvh;padding:14px 14px calc(14px + env(safe-area-inset-bottom));border:none}
+  #textBig{min-height:0;font-size:18px}
+}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{
+  padding:9px 13px;border:var(--hair);background:var(--white);font-size:14px;cursor:pointer;
+  min-height:40px;user-select:none;transition:background .12s,color .12s,border-color .12s}
+.chip:active{background:var(--ink);color:var(--paper)}
+.chip.active{background:var(--ink);color:var(--paper);border-color:var(--ink);font-weight:700}
+.chips.dim{opacity:.4;pointer-events:none} /* анимчипы неактивны, пока плейхед не на ключе */
+/* бейдж силы стиля зашакаливания на чипе: пусто = стиль выключен */
+.chip .shv{margin-left:6px;font-family:var(--mono);font-weight:400;font-size:11px;padding:1px 4px;background:var(--soft);color:var(--ink)}
+.chip.active .shv{background:var(--paper)}
+.chip .shv:empty{display:none}
+.check{display:flex;align-items:center;gap:9px;cursor:pointer;font-size:14px;min-height:40px;user-select:none}
+.check input{width:19px;height:19px;accent-color:var(--ink)}
+input[type=range]{width:100%;accent-color:var(--ink);height:34px;margin:0;background:transparent}
+.colorrow{display:flex;align-items:center;gap:10px}
+input[type=color]{width:100%;height:48px;border:var(--hair);background:var(--white);padding:4px;cursor:pointer}
+.upload{
+  border:1.5px dashed var(--edge);padding:13px;text-align:center;cursor:pointer;background:var(--white);
+  font-size:13.5px;min-height:46px;display:flex;align-items:center;justify-content:center;gap:6px}
+.upload:active{background:var(--ink);color:var(--paper)}
+.upload.has{background:var(--ink);color:var(--paper);border-style:solid;border-color:var(--ink);font-weight:700}
+.note{font-size:12px;color:var(--muted);line-height:1.5;margin-top:7px}
+.hide{display:none!important}
+button.btn{
+  width:100%;border:var(--line);background:var(--white);padding:12px;font-size:14.5px;font-weight:700;
+  cursor:pointer;min-height:46px;transition:background .1s,color .1s}
+button.btn:active{background:var(--ink);color:var(--paper)}
+button.btn.small{width:auto;padding:8px 12px;min-height:40px;font-weight:400;font-size:13.5px}
+button.btn[disabled]{opacity:.4;cursor:not-allowed}
+
+/* зелёная полоса действий */
+.actionbar{
+  position:sticky;bottom:0;background:var(--paper);border-top:var(--line);padding:12px 16px;
+  display:flex;flex-direction:column;gap:9px;z-index:40}
+.actionbar .row{display:flex;gap:9px}
+.actionbar .row .btn{flex:1;background:var(--white);border-color:var(--edge)}
+.actionbar .row .btn:active{background:var(--ink);color:var(--paper)}
+.rec{background:var(--ink)!important;color:var(--paper)!important;font-size:16px!important}
+.rec .lbl{transition:filter .15s}
+.rec:hover .lbl{filter:blur(1.5px)}
+.rec.recording{animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.55}}
+
+/* дека: дорожка + кнопки-слова, живёт под сценой в центральной колонке */
+.deck-zone{flex:0 0 auto;display:flex;justify-content:center;padding:0 16px 14px;background:var(--grey)}
+.deck-zone:empty,.deck-zone .deck.hide{display:none}
+.deck{width:100%;max-width:960px;border:var(--line);background:var(--paper)}
+.deckbar{display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding:7px 10px;border-bottom:var(--line)}
+.deckbar .btn.small{width:52px;flex:0 0 52px}
+#tlTime{font-family:var(--mono);font-weight:400;font-size:12.5px;white-space:nowrap;color:var(--ink)}
+.deckname{flex:1;min-width:40px;font-size:12px;color:var(--muted);text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* скорость дорожки: мелкая сетка 0.05, заметные метки 0.1 */
+.tlspeed{display:flex;align-items:center;gap:8px;flex:0 0 auto}
+.spwrap{position:relative;width:132px;height:26px;display:flex;align-items:center}
+.spwrap input[type=range]{width:100%;height:26px;position:relative;z-index:2;background:transparent}
+.spticks{position:absolute;left:0;right:0;top:50%;height:14px;transform:translateY(-50%);pointer-events:none;z-index:1}
+.spticks i{position:absolute;top:50%;width:1px;height:6px;transform:translate(-50%,-50%);background:var(--soft)}
+.spticks i.maj{height:13px;width:2px;background:var(--muted)}
+.spticks i.one{height:15px;width:2px;background:var(--ink)}
+#tlSpeedVal{font-family:var(--mono);font-size:12px;color:var(--muted);cursor:pointer;min-width:52px;text-align:center;
+  border:var(--hair);padding:4px 6px;background:var(--white);white-space:nowrap;user-select:none}
+#tlSpeedVal:hover{color:var(--ink)}
+#tlSpeedVal.act{color:var(--paper);background:var(--ink);border-color:var(--ink);font-weight:700}
+/* компактный зум */
+.tlzoom{display:flex;align-items:center;gap:6px;flex:0 0 auto}
+.tlzoom input[type=range]{width:96px;height:26px}
+.zbtn{width:28px;height:28px;border:var(--hair);background:var(--white);color:var(--ink);cursor:pointer;
+  font-size:17px;line-height:1;padding:0;font-weight:700}
+.zbtn:active{background:var(--ink);color:var(--paper)}
+/* таймлайн: линейка сверху (курсор) + тело волны с ромбиками + плейхед через обе зоны */
+.tl{position:relative;background:var(--white);touch-action:none;user-select:none;overflow:hidden}
+.tlruler{height:24px;cursor:ew-resize;position:relative;z-index:4;border-bottom:var(--hair);
+  background:var(--paper) repeating-linear-gradient(90deg,transparent 0 23px,var(--soft) 23px 24px)}
+.tlbody{position:relative;height:155px;background:#161b20;cursor:grab}
+.tlbody:active{cursor:grabbing}
+.tlbody canvas{width:100%;height:100%;display:block}
+.tlhead{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--ink);pointer-events:none;z-index:6;
+  box-shadow:0 0 4px rgba(0,0,0,.6)}
+.tlhead::before{content:'';position:absolute;top:0;left:50%;transform:translateX(-50%);
+  border-left:6px solid transparent;border-right:6px solid transparent;border-top:8px solid var(--ink)}
+.deckwords{display:flex;gap:6px;overflow-x:auto;padding:8px;border-top:var(--line);background:var(--paper);
+  scroll-behavior:smooth;-webkit-overflow-scrolling:touch}
+.deckwords:empty{display:none}
+.deckwords button{flex:0 0 auto;border:1px solid var(--edge);background:var(--white);color:var(--ink);padding:7px 11px;font-size:13px;
+  min-height:34px;cursor:pointer;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.deckwords button.on{background:var(--ink);color:var(--paper);border-color:var(--ink);font-weight:700}
+.deckwords button:active{background:var(--ink);color:var(--paper)}
+.deckwords .dbr{flex:0 0 2px;align-self:stretch;background:var(--edge);opacity:.7} /* граница между строками текста */
+.tape .tbr{flex-basis:100%;height:0}
+#tlDots{position:absolute;inset:0;pointer-events:none}
+/* ключевой кадр = белый 2D-ромбик с тиснением */
+.tlkey{position:absolute;top:50%;width:15px;height:15px;transform:translate(-50%,-50%) rotate(45deg);
+  background:linear-gradient(135deg,#ffffff 0%,#cdd4d0 100%);border:1px solid #2a3138;
+  cursor:pointer;pointer-events:auto;z-index:3;
+  box-shadow:inset 1.2px 1.2px 0 rgba(255,255,255,.95),inset -1px -1px 1px rgba(0,0,0,.4),0 1px 2px rgba(0,0,0,.55)}
+.tlkey:hover{background:linear-gradient(135deg,#ffffff 0%,#e6ebe8 100%)}
+/* ключ с собственной анимацией — точка-метка */
+.tlkey.hasanim::after{content:'';position:absolute;top:50%;left:50%;width:5px;height:5px;
+  transform:translate(-50%,-50%) rotate(-45deg);background:#1b2127;box-shadow:0 0 0 1.5px rgba(255,255,255,.9)}
+.tlkey.on{background:linear-gradient(135deg,#ffffff 0%,#dbe2de 100%);z-index:4;
+  box-shadow:inset 1.4px 1.4px 0 #fff,inset -1px -1px 1px rgba(0,0,0,.45),0 0 0 3px rgba(255,255,255,.28),0 1px 3px rgba(0,0,0,.6)}
+/* поповер правки слова над ромбиком */
+.keypop{position:fixed;z-index:200;background:var(--white);border:var(--line);padding:6px;transform:translateY(-100%);
+  box-shadow:0 10px 28px rgba(0,0,0,.65);display:flex;gap:6px}
+.keypop input{width:160px;border:var(--hair);background:var(--paper);color:var(--ink);padding:8px 9px;font-size:15px;outline-offset:2px}
+.keypop .keydel{border:var(--hair);background:var(--paper);color:var(--ink);width:36px;flex:0 0 36px;cursor:pointer;font-size:14px;padding:0}
+.keypop .keydel:hover,.keypop .keydel:active{background:var(--ink);color:var(--paper)}
+.keypop::after{content:'';position:absolute;left:50%;bottom:-8px;transform:translateX(-50%);
+  border-left:8px solid transparent;border-right:8px solid transparent;border-top:8px solid var(--edge)}
+/* контекст-меню ромбика (правый клик / тап двумя пальцами) */
+.keymenu{position:fixed;z-index:210;background:var(--white);border:var(--line);padding:4px;
+  box-shadow:0 12px 30px rgba(0,0,0,.7)}
+.keymenu button{display:block;width:100%;border:none;background:transparent;color:var(--ink);
+  font-family:inherit;font-size:13px;font-weight:600;padding:10px 15px;cursor:pointer;white-space:nowrap;text-align:left}
+.keymenu button:hover,.keymenu button:active{background:var(--ink);color:var(--paper)}
+
+/* синхро: лента слов и большая кнопка */
+.tape{display:flex;flex-wrap:wrap;gap:5px;border:var(--line);background:var(--white);padding:8px;
+  max-height:190px;overflow-y:auto;font-size:13px;line-height:1;position:relative;scroll-behavior:smooth}
+.tape:empty{display:none}
+.tape span{padding:4px 7px;border:1px solid var(--edge);cursor:pointer;user-select:none}
+.tape span.done{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+/* «следующее» больше не сливается с «размеченными»: пунктирная рамка вместо заливки — граница отката по Backspace видна сразу */
+.tape span.next{background:transparent;color:var(--ink);border:1px dashed var(--ink);font-weight:700}
+#tapBtn{position:fixed;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:70;
+  background:var(--ink);color:var(--paper);border:1.5px solid var(--ink);font-size:21px;font-weight:800;padding:20px 14px;cursor:pointer;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#tapBtn:active{background:var(--paper);color:var(--ink)}
+@media(min-width:900px){#tapBtn{left:auto;width:340px;right:24px}}
+
+/* секции переключаются табами на любой ширине */
+.sections section{display:none}
+.sections section.active{display:block}
+.sech:first-child{margin-top:2px}
+/* ===== мобильные элементы (CapCut): шапка, ряд под сценой, нижняя навигация — на десктопе скрыты ===== */
+.m-top,.m-scenebar,.mnav{display:none}
+/* дорожка видео над волной */
+.tlvideo{position:relative;height:30px;border-bottom:var(--hair);background:#12171c;overflow:hidden}
+.tlvclip{position:absolute;top:3px;bottom:3px;left:0;display:flex;align-items:center;gap:6px;padding:0 8px;
+  background:#232b33;border:1px solid var(--soft);font-size:11px;color:var(--muted);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tlvclip.has{color:var(--ink);border-color:var(--edge)}
+/* аудио-клип: лонг-тап поднимает, тянешь — сдвиг; магнит к старту видео */
+.tlaclip{position:absolute;top:0;bottom:0;border:1px solid rgba(233,236,232,.22);cursor:grab;touch-action:none}
+.tlaclip .agrip{position:absolute;left:4px;top:2px;font-size:10px;color:var(--muted);pointer-events:none}
+.tlaclip.lift{background:rgba(233,236,232,.1);border-color:var(--ink);cursor:grabbing;
+  box-shadow:0 0 0 1px var(--ink),0 6px 18px rgba(0,0,0,.5)}
+.tlaclip.snap{border-color:#fff;box-shadow:0 0 0 2px #fff}
+
+/* ===== мобильная раскладка (CapCut): шапка / сцена / дорожки / нижняя навигация — всё в один экран ===== */
+@media(max-width:899px){
+  /* высота от JS (--apph): dvh врёт в предпросмотре Файлов/QuickLook на iOS — берём реальный innerHeight */
+  body{display:flex;flex-direction:column;height:100vh;height:100dvh;height:var(--apph,100dvh);overflow:hidden}
+  /* шапка: бренд + «сохранить на устройство» справа */
+  .m-top{display:flex;align-items:center;gap:10px;flex:0 0 auto;
+    padding:calc(6px + env(safe-area-inset-top)) 12px 6px;background:var(--paper);border-bottom:var(--line)}
+  .m-top .m-brand{font-weight:800;font-size:16px;letter-spacing:-.3px}
+  .m-top .m-brand i{font-style:normal;background:var(--ink);color:var(--paper);padding:0 3px}
+  .m-top .sp,.m-scenebar .sp{flex:1}
+  .m-save{border:var(--hair);background:var(--white);color:var(--ink);font-size:11.5px;font-weight:700;
+    padding:7px 10px;min-height:34px;cursor:pointer}
+  .m-save[disabled]{opacity:.4;cursor:not-allowed}
+  .m-save:not([disabled]){background:var(--ink);color:var(--paper);border-color:var(--ink)}
+  .app{flex:1 1 auto;min-height:0;height:auto;flex-direction:column;overflow:hidden}
+  .col-left,.col-right{display:contents}
+  .coltabs,.colhead{display:none}
+  .col-center{order:1;flex:1 1 auto;min-height:0;height:auto} /* height:auto: не тянуть 100dvh из .col, иначе колонка перерастает экран */
+  /* сцена в верхней части экрана, подстраивается под выбранный формат */
+  .stage{flex:1 1 auto;min-height:110px;padding:8px 10px;gap:0;overflow:hidden}
+  .canvas-box{flex:1 1 auto;min-height:0;width:100%;min-width:0;border:none;background:transparent;position:relative}
+  canvas#cv{position:absolute;inset:0;width:100%;height:100%;max-height:none;object-fit:contain} /* absolute: интринсик 1080px не распирает флекс-колонку */
+  /* ряд под сценой: транспорт слева, ключевой кадр справа */
+  .m-scenebar{display:flex;align-items:center;gap:8px;flex:0 0 auto;padding:4px 10px 6px}
+  .mbtn{border:var(--hair);background:var(--white);color:var(--ink);min-width:44px;min-height:38px;
+    font-size:15px;cursor:pointer;padding:6px 10px}
+  .mbtn:active{background:var(--ink);color:var(--paper)}
+  .m-time{font-family:var(--mono);font-weight:400;font-size:11.5px;color:var(--muted);white-space:nowrap}
+  #mKey{font-weight:800}
+  /* дорожки */
+  .deck-zone{flex:0 0 auto;padding:0;background:var(--grey)}
+  .deck{max-width:none;border-left:none;border-right:none;border-bottom:none}
+  .deckbar{padding:4px 8px;gap:7px}
+  .tlruler{height:18px}.tlvideo{height:26px}.tlbody{height:72px}
+  .tlzoom input[type=range]{width:64px}.spwrap{width:92px}
+  .deckwords{padding:5px 8px}.deckwords button{padding:5px 9px;min-height:30px}
+  /* панели-шторки: секции выезжают над нижней навигацией */
+  .colscroll,.mark-dock,.marked{display:none}
+  .colscroll.m-open,.mark-dock.m-open,.marked.m-open{display:block;position:fixed;left:0;right:0;z-index:55;
+    bottom:calc(64px + env(safe-area-inset-bottom));max-height:44vh;max-height:44dvh;overflow-y:auto;
+    background:var(--paper);border-top:var(--line);padding:12px 14px;box-shadow:0 -14px 34px rgba(0,0,0,.45)}
+  .mark-dock.m-open{display:flex}
+  .actionbar{display:none}
+  /* нижняя навигация: корень ⇄ подпункты с «‹» */
+  .mnav{display:flex;order:2;align-items:stretch;gap:6px;flex:0 0 auto;z-index:60;height:calc(64px + env(safe-area-inset-bottom));
+    background:var(--paper);border-top:var(--line);padding:6px 8px calc(6px + env(safe-area-inset-bottom))}
+  .mback{flex:0 0 44px;border:var(--hair);background:var(--white);color:var(--ink);font-size:20px;cursor:pointer;padding:0}
+  .mback:active{background:var(--ink);color:var(--paper)}
+  .mnav-row{display:flex;flex:1;gap:6px;overflow-x:auto;-webkit-overflow-scrolling:touch}
+  .mnav-row button{flex:0 0 auto;min-width:64px;border:1px solid transparent;background:transparent;color:var(--muted);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;cursor:pointer;padding:4px 8px;font-family:inherit}
+  .mnav-row button .mi{font-size:17px;line-height:1}
+  .mnav-row button .ml{font-size:11px;letter-spacing:.02em}
+  .mnav-row button:active{color:var(--ink)}
+  .mnav-row button.on{color:var(--ink);background:var(--white);border:var(--hair)}
+  #tapBtn{bottom:calc(80px + env(safe-area-inset-bottom))}
+}
+@media(prefers-reduced-motion:reduce){
+  *{transition:none!important;animation:none!important}
+  .rec:hover .lbl{filter:none}
+}
+</style>
+</head>
+<body>
+<!-- ═══ мобильная шапка: «сохранить на устройство» справа ═══ -->
+<header class="m-top">
+  <span class="m-brand">brat<i>_plus</i></span>
+  <span class="sp"></span>
+  <button class="m-save" id="mSaveBtn" disabled title="скачать готовый ролик">сохранить на устройство</button>
+</header>
+<div class="app">
+
+  <!-- ═══ ЛЕВО: источники — текст / фон / звук + разметка снизу ═══ -->
+  <aside class="col col-left">
+    <div class="colhead"><h1 class="brand">brat<i>_plus</i></h1></div>
+    <nav class="tabs coltabs" data-nav="left" aria-label="источники">
+      <div class="chip active" data-tab="text">текст</div>
+      <div class="chip" data-tab="bg">фон</div>
+      <div class="chip" data-tab="sound">звук</div>
+    </nav>
+    <div class="sections colscroll">
+
+      <section data-tab="text" class="active">
+        <p class="sech">текст</p>
+        <div class="group">
+          <label class="lbl" for="text">твой текст <button type="button" class="txtexp" id="textExpand" title="открыть на весь экран">⤢ развернуть</button></label>
+          <textarea id="text" aria-label="текст" placeholder="пиши сюда">я тут главная</textarea>
+        </div>
+        <div class="group"><label class="check"><input type="checkbox" id="lower" checked> строчными буквами</label></div>
+        <div class="group"><label class="check"><input type="checkbox" id="strike"> зачеркнуть</label></div>
+        <div class="group"><label class="check"><input type="checkbox" id="mirror"> зеркально</label></div>
+      </section>
+
+      <section data-tab="bg">
+        <p class="sech">фон</p>
+        <div class="group"><div class="chips" id="bgChips">
+          <div class="chip" data-bg="image">картинка</div><div class="chip active" data-bg="video">видео</div>
+        </div></div>
+        <div class="group hide" id="bgImageGroup">
+          <div class="upload" id="imgUpload">картинка на фон</div>
+          <input type="file" id="imgInput" accept="image/*" class="hide">
+        </div>
+        <div class="group" id="bgVideoGroup">
+          <div class="upload" id="vidUpload">своё видео</div>
+          <input type="file" id="vidInput" accept="video/*" class="hide">
+          <label class="check" style="margin-top:8px"><input type="checkbox" id="vidSound"> звук из видео</label>
+          <button class="btn small" id="recVideo" style="margin-top:4px;width:100%" disabled>⏺ записать по длине видео</button>
+        </div>
+        <div class="group"><label class="lbl" for="dim">затемнение <b id="dimVal">0%</b></label><input type="range" id="dim" min="0" max="90" value="0"></div>
+      </section>
+
+      <section data-tab="sound">
+        <p class="sech">звук</p>
+        <div class="group">
+          <div class="upload" id="audUpload">загрузить музыку</div>
+          <input type="file" id="audInput" accept="audio/*" class="hide">
+        </div>
+        <div class="group"><label class="lbl">текст слышит музыку</label><div class="chips" id="reactChips">
+          <div class="chip active" data-r="none">нет</div>
+          <div class="chip" data-r="shake">дрожь от громкости</div>
+        </div></div>
+      </section>
+
+    </div>
+
+    <!-- разметка под бит: слева ниже середины -->
+    <div class="mark-dock">
+      <div><label class="lbl">как показывать слова</label><div class="chips" id="syncChips">
+        <div class="chip active" data-s="off">выкл</div>
+        <div class="chip" data-s="word">слово</div>
+        <div class="chip" data-s="accum">копятся</div>
+        <div class="chip" data-s="line">строками</div>
+      </div></div>
+      <div><label class="lbl">раскладка</label><div class="chips" id="horizChips">
+        <div class="chip active" data-h="wrap">вниз</div>
+        <div class="chip" data-h="horiz">в линию</div>
+      </div></div>
+      <div><label class="lbl" for="syncOff">сдвиг появления <b id="syncOffVal" class="auto">−120 мс</b></label>
+        <div class="offlock locked" id="syncOffLock">
+          <input type="range" id="syncOff" min="-300" max="300" step="10" value="-120" disabled>
+          <label class="offedit" title="по умолчанию сдвиг считается от скорости дорожки; поставь галочку, чтобы задать вручную">
+            <input type="checkbox" id="syncOffManual"> вручную
+          </label>
+        </div>
+      </div>
+      <button class="btn" id="markBtn">⏺ разметить под трек</button>
+      <button class="btn small" id="clearMarks" style="width:100%">стереть разметку</button>
+    </div>
+  </aside>
+
+  <!-- ═══ ЦЕНТР: сцена сверху, дорожка под ней ═══ -->
+  <main class="col col-center">
+    <div class="stage">
+      <div class="canvas-box"><canvas id="cv" width="1080" height="1920"></canvas></div>
+    </div>
+    <!-- мобильный ряд под сценой: транспорт + ключевой кадр на плейхеде -->
+    <div class="m-scenebar">
+      <button class="mbtn" id="mPlay" aria-label="играть или пауза">▶</button>
+      <button class="mbtn" id="mRec" aria-label="запись">⏺</button>
+      <button class="mbtn hide" id="mPause" aria-label="пауза записи">⏸</button>
+      <button class="mbtn hide" id="mStop" aria-label="стоп записи">⏹</button>
+      <b class="m-time" id="mTime">0:00 / 0:00</b>
+      <span class="sp"></span>
+      <button class="mbtn" id="mKey" title="ключевой кадр на плейхеде">◇+</button>
+    </div>
+    <div class="deck-zone">
+      <div class="deck hide" id="deck">
+        <div class="deckbar">
+          <button class="btn small" id="tlPlay" aria-label="играть или пауза">▶</button>
+          <b id="tlTime">0:00 / 0:00</b>
+          <span class="deckname" id="deckName"></span>
+          <div class="tlspeed" title="скорость дорожки — аудио и видео вместе">
+            <div class="spwrap">
+              <div class="spticks" id="spTicks"></div>
+              <input type="range" id="tlSpeed" min="0.1" max="2" step="0.05" value="1" aria-label="скорость дорожки">
+            </div>
+            <b id="tlSpeedVal" title="сбросить на 1×">1.00×</b>
+          </div>
+          <div class="tlzoom">
+            <button class="zbtn" id="tlZoomOut" aria-label="отдалить" title="отдалить">−</button>
+            <input type="range" id="tlZoom" min="0" max="1000" value="0" aria-label="масштаб дорожки">
+            <button class="zbtn" id="tlZoomIn" aria-label="приблизить" title="приблизить">+</button>
+          </div>
+        </div>
+        <div class="tl" id="tl">
+          <div class="tlruler" id="tlRuler" title="тяни — курсор идёт по треку"></div>
+          <div class="tlvideo" id="tlVideo"><div class="tlvclip" id="tlVClip">видео не загружено — фон из вкладки «фон»</div></div>
+          <div class="tlbody" id="tlBody"><canvas id="tlWave"></canvas><div class="tlaclip hide" id="tlAClip"><span class="agrip">♪</span></div><div id="tlDots"></div></div>
+          <div class="tlhead" id="tlHead"></div>
+        </div>
+        <div class="deckwords" id="deckWords" aria-label="переход по размеченному тексту"></div>
+      </div>
+    </div>
+  </main>
+
+  <!-- ═══ ПРАВО: оформление (табы) → размеченные слова → действия ═══ -->
+  <aside class="col col-right">
+    <nav class="tabs coltabs" data-nav="right" aria-label="оформление">
+      <div class="chip active" data-tab="style">стиль</div>
+      <div class="chip" data-tab="fx">движение</div>
+      <div class="chip" data-tab="font">шрифт</div>
+      <div class="chip" data-tab="shakal">шакал</div>
+    </nav>
+    <div class="sections colscroll">
+
+      <section data-tab="style" class="active">
+        <p class="sech">стиль</p>
+        <div class="group"><label class="lbl">формат</label><div class="chips" id="fmtChips">
+          <div class="chip active" data-fmt="9:16">9:16</div><div class="chip" data-fmt="1:1">1:1</div><div class="chip" data-fmt="4:3">4:3</div><div class="chip" data-fmt="16:9">16:9</div>
+        </div></div>
+        <div class="group"><label class="lbl" for="textColor">цвет текста <b>палитра</b></label>
+          <input type="color" id="textColor" value="#ffffff" aria-label="цвет текста">
+        </div>
+        <div class="group"><label class="lbl" for="outline">обводка <b id="outlineVal">13</b></label><input type="range" id="outline" min="0" max="30" step="0.5" value="13"></div>
+        <div class="group"><label class="lbl" for="outlineColor">цвет обводки <b>палитра</b></label>
+          <input type="color" id="outlineColor" value="#000000" aria-label="цвет обводки">
+        </div>
+      </section>
+
+      <section data-tab="fx">
+        <p class="sech">анимация текста</p>
+        <div class="group"><div class="chips" id="animScopeChips">
+          <div class="chip active" data-scope="all">ко всему тексту</div>
+          <div class="chip" data-scope="key">к ключу на плейхеде</div>
+        </div>
+        <p class="note" id="animScopeInfo">анимация применяется ко всему тексту</p></div>
+        <div class="group"><div class="chips" id="animChips">
+          <div class="chip active" data-an="none">нет</div>
+          <div class="chip" data-an="glitch">глитч</div>
+        </div></div>
+        <div class="group hide" id="glitchGroup">
+          <label class="lbl" for="glStrength">сила глитча <b id="glStrengthVal">60</b></label><input type="range" id="glStrength" min="0" max="100" value="60">
+          <label class="lbl" for="glShake" style="margin-top:10px">тряска <b id="glShakeVal">40</b></label><input type="range" id="glShake" min="0" max="100" value="40">
+          <label class="lbl" for="glArt" style="margin-top:10px">артефакты <b id="glArtVal">40</b></label><input type="range" id="glArt" min="0" max="100" value="40">
+          <label class="lbl" for="glNoise" style="margin-top:10px">шум артефактов <b id="glNoiseVal">30</b></label><input type="range" id="glNoise" min="0" max="100" value="30">
+        </div>
+        <div class="group"><button class="btn small" id="animReset" style="width:100%">сбросить всю анимацию</button></div>
+        <p class="sech">плёнка</p>
+        <div class="group"><label class="lbl" for="grain">зерно <b id="grainVal">0%</b></label><input type="range" id="grain" min="0" max="100" value="0"></div>
+        <div class="group"><label class="lbl" for="vhs">vhs-полосы <b id="vhsVal">0%</b></label><input type="range" id="vhs" min="0" max="100" value="0"></div>
+        <div class="group"><label class="lbl" for="scratch">царапины и пыль <b id="scratchVal">0%</b></label><input type="range" id="scratch" min="0" max="100" value="0"></div>
+        <div class="group"><label class="lbl" for="flicker">мерцание <b id="flickerVal">0%</b></label><input type="range" id="flicker" min="0" max="100" value="0"></div>
+        <div class="group"><label class="lbl" for="vig">виньетка <b id="vigVal">0%</b></label><input type="range" id="vig" min="0" max="100" value="0"></div>
+      </section>
+
+      <section data-tab="font">
+        <p class="sech">шрифт и размер</p>
+        <div class="group"><label class="lbl" for="fontFamily">шрифт текста</label>
+          <select id="fontFamily" aria-label="шрифт текста">
+            <option value="'Arial Narrow',Arial,sans-serif" selected>Arial Narrow (brat)</option>
+            <option value="Impact,'Arial Narrow',Haettenschweiler,sans-serif">Impact</option>
+            <option value="'Unbounded',sans-serif">Unbounded</option>
+            <option value="'Oswald',sans-serif">Oswald</option>
+            <option value="'Montserrat',sans-serif">Montserrat</option>
+            <option value="'Anton',Impact,sans-serif">Anton</option>
+            <option value="'Bebas Neue','Oswald',sans-serif">Bebas Neue</option>
+          </select>
+        </div>
+        <div class="group"><label class="check"><input type="checkbox" id="autofit" checked> размер сам под кадр</label></div>
+        <div class="group" id="sizeGroup"><label class="lbl" for="size">размер <b id="sizeVal">90</b></label><input type="range" id="size" min="20" max="360" value="90"></div>
+        <div class="group"><label class="lbl" for="squeeze">сжатие букв <b id="squeezeVal">0.82</b></label><input type="range" id="squeeze" min="60" max="100" value="82"></div>
+        <div class="group"><label class="lbl" for="blur">размытие <b id="blurVal">2</b></label><input type="range" id="blur" min="0" max="14" step="0.25" value="2"></div>
+      </section>
+
+      <section data-tab="shakal">
+        <p class="sech">зашакаливание</p>
+        <div class="group"><label class="lbl">стили <b>сила у каждого своя</b></label><div class="chips" id="shakalChips">
+          <div class="chip active" data-sh="pixels">пиксели<b class="shv"></b></div>
+          <div class="chip" data-sh="smear">мыло<b class="shv"></b></div>
+          <div class="chip" data-sh="dither">дизер<b class="shv"></b></div>
+          <div class="chip" data-sh="blocks">блоки<b class="shv"></b></div>
+          <div class="chip" data-sh="noise">шум<b class="shv"></b></div>
+          <div class="chip" data-sh="crush">пережим<b class="shv"></b></div>
+        </div></div>
+        <div class="group"><label class="lbl" for="shakalLv">сила «<span id="shakalSelName">пиксели</span>» <b id="shakalLvVal">0</b></label>
+          <input type="range" id="shakalLv" min="0" max="100" value="0">
+          <p class="note">выбери стиль и задай ему свою силу — стили с силой больше нуля складываются в один микс; 0 — стиль выключен</p></div>
+        <div class="group"><label class="lbl" for="shakalTint">тон цветокоррекции <b>палитра</b></label>
+          <input type="color" id="shakalTint" value="#4b8fb5" aria-label="тон зашакаливания"></div>
+        <div class="group"><button class="btn small" id="shakalReset" style="width:100%">сбросить все стили</button></div>
+      </section>
+
+    </div>
+
+    <!-- размеченные слова: справа посередине -->
+    <div class="marked">
+      <p class="sech">размеченные слова</p>
+      <div class="tape" id="syncTape"></div>
+    </div>
+
+    <!-- превью / запись: справа снизу -->
+    <div class="actionbar">
+      <div class="row">
+        <button class="btn" id="playBtn">▶ превью</button>
+      </div>
+      <div class="row" id="recRow">
+        <button class="btn rec" id="recBtn"><span class="lbl">⏺ запись вживую</span></button>
+      </div>
+      <div class="row hide" id="recCtrl">
+        <button class="btn" id="pauseBtn">⏸ пауза</button>
+        <button class="btn" id="stopBtn">⏹ стоп записи</button>
+      </div>
+      <div class="row hide" id="recSaveRow">
+        <button class="btn" id="saveBtn" style="background:var(--ink);color:var(--paper)">💾 сохранить весь результат</button>
+      </div>
+      <p class="note hide" id="noRec" style="margin:0">этот браузер не пишет видео с холста — открой chrome</p>
+    </div>
+  </aside>
+
+  <!-- ═══ мобильная нижняя навигация (CapCut): корень ⇄ подпункты с «‹» ═══ -->
+  <nav class="mnav" id="mnav" aria-label="разделы">
+    <button class="mback hide" id="mBack" aria-label="назад">‹</button>
+    <div class="mnav-row" id="mnavRoot"></div>
+    <div class="mnav-row hide" id="mnavSub"></div>
+  </nav>
+</div>
+
+<!-- полноэкранный редактор текста -->
+<div id="textModal" class="txtmodal hide" role="dialog" aria-modal="true" aria-label="редактор текста">
+  <div class="txtmodal-box">
+    <div class="txtmodal-head">
+      <b>текст ролика</b>
+      <span id="textCount" class="txtmodal-count">0 симв · 0 строк</span>
+      <button type="button" class="btn small txtmodal-x" id="textModalClose" aria-label="закрыть" title="закрыть">✕</button>
+    </div>
+    <textarea id="textBig" aria-label="текст ролика на весь экран" placeholder="пиши сюда — каждая строка Enter = отдельная строка ролика"></textarea>
+  </div>
+</div>
+
+<button id="tapBtn" class="hide">ЖМИ</button>
+<audio id="audio" class="hide"></audio>
+<video id="bgvideo" class="hide" loop muted playsinline></video>
+
+<script>
+'use strict';
+/* ================= состояние ================= */
+const cv=document.getElementById('cv'), ctx=cv.getContext('2d');
+const audioEl=document.getElementById('audio'), bgvideo=document.getElementById('bgvideo');
+const FORMATS={'9:16':[1080,1920],'1:1':[1080,1080],'4:3':[1440,1080],'16:9':[1920,1080]};
+
+const S={
+  fmt:'9:16', font:"'Arial Narrow',Arial", autoFit:true, size:90, squeeze:0.82, blur:2,
+  textColor:'#ffffff', outline:13, outlineColor:'#000000', align:'center', vpos:'center', lower:true, strike:false, mirror:false,
+  anim:'none', glStrength:60, glShake:40, glArt:40, glNoise:30, bg:'video', dim:0,
+  grain:0, vhs:0, scratch:0, flicker:0, vig:0,
+  shakalLv:{pixels:0,smear:0,dither:0,blocks:0,noise:0,crush:0}, shakalTint:'#4b8fb5', react:'none',
+  img:null, hasVideo:false, vidSound:false, sync:'off', syncHoriz:false,
+};
+/* синхро: units — слова, замороженные в момент разметки; marks — секунды трека; lineOf/lineTexts — к какой строке слово относится */
+const sync={units:[],marks:[],idx:0,marking:false,offset:-0.12,autoOffset:true,lineOf:[],lineTexts:[],anims:[]};
+let animStart=performance.now();
+let animScope='all'; // 'all' — анимация ко всему тексту; 'key' — только к активному ключу под плейхедом
+
+/* оффскрины */
+const txtL=document.createElement('canvas'), txtCtx=txtL.getContext('2d');   // слой текста
+const tmpA=document.createElement('canvas'), tmpACtx=tmpA.getContext('2d');  // для blur-фолбэка
+const buf=document.createElement('canvas'), bctx=buf.getContext('2d');       // vhs-двойник
+const shk=document.createElement('canvas'), shkCtx=shk.getContext('2d',{willReadFrequently:true}); // зашакаливание
+
+/* поддержка ctx.filter (в safari/ios нет — фолбэк) */
+const FILTER_OK=(()=>{const c=document.createElement('canvas').getContext('2d');c.filter='blur(2px)';return c.filter==='blur(2px)';})();
+const CAN_REC=!!(window.MediaRecorder && cv.captureStream);
+
+function setFormat(){
+  const [w,h]=FORMATS[S.fmt];
+  cv.width=w;cv.height=h;txtL.width=w;txtL.height=h;buf.width=w;buf.height=h;
+  fitCache.key='';vigCanvas=null;
+}
+function RF(){return cv.width/1080;}
+
+/* ================= brat-ядро: подгон и перенос ================= */
+function wrapText(c,text,maxW){
+  const out=[];
+  text.split('\n').forEach(par=>{
+    const words=par.split(/\s+/).filter(Boolean);
+    if(!words.length){out.push('');return;}
+    let cur='';
+    for(const w of words){
+      const t=cur?cur+' '+w:w;
+      if(c.measureText(t).width>maxW&&cur){out.push(cur);cur=w;}else cur=t;
+    }
+    if(cur)out.push(cur);
+  });
+  return out.length?out:[' '];
+}
+let fitCache={key:'',fs:0,lines:[' ']};
+function layoutText(text){
+  // возвращает {fs, lines} — авто-подгон или ручной размер
+  const W=cv.width,H=cv.height,rf=RF();
+  if(!S.autoFit){
+    const fs=S.size*rf;
+    txtCtx.font=`700 ${fs}px ${S.font}`;
+    return {fs,lines:wrapText(txtCtx,text,(W-120*rf)/S.squeeze)};
+  }
+  const key=[text,W,H,S.font,S.squeeze].join('|');
+  if(fitCache.key===key)return fitCache;
+  const availW=W*0.80, availH=H*0.68;
+  let lo=8, hi=Math.floor(H*0.6), best=8, bestLines=[text];
+  while(lo<=hi){
+    const fs=(lo+hi)>>1;
+    txtCtx.font=`700 ${fs}px ${S.font}`;
+    const lines=wrapText(txtCtx,text,availW/S.squeeze);
+    let wMax=0;for(const l of lines)wMax=Math.max(wMax,txtCtx.measureText(l).width);
+    if(wMax*S.squeeze<=availW&&lines.length*fs*1.08<=availH){best=fs;bestLines=lines;lo=fs+1;}
+    else hi=fs-1;
+  }
+  fitCache={key,fs:best,lines:bestLines};
+  return fitCache;
+}
+
+/* размытие: ctx.filter или downscale/upscale фолбэк (safari/ios) */
+function blurLayer(px){
+  if(px<=0)return;
+  const w=txtL.width,h=txtL.height;
+  if(FILTER_OK){
+    tmpA.width=w;tmpA.height=h;
+    tmpACtx.clearRect(0,0,w,h);tmpACtx.drawImage(txtL,0,0);
+    txtCtx.clearRect(0,0,w,h);
+    txtCtx.filter=`blur(${px}px)`;txtCtx.drawImage(tmpA,0,0);txtCtx.filter='none';
+    return;
+  }
+  // два цикла вниз-вверх ~ гауссово
+  const k=Math.min(1+px/2.5,14);
+  const sw=Math.max(2,Math.round(w/k)),sh=Math.max(2,Math.round(h/k));
+  tmpA.width=sw;tmpA.height=sh;
+  tmpACtx.imageSmoothingEnabled=true;txtCtx.imageSmoothingEnabled=true;
+  tmpACtx.clearRect(0,0,sw,sh);tmpACtx.drawImage(txtL,0,0,sw,sh);
+  txtCtx.clearRect(0,0,w,h);txtCtx.drawImage(tmpA,0,0,sw,sh,0,0,w,h);
+  tmpACtx.clearRect(0,0,sw,sh);tmpACtx.drawImage(txtL,0,0,sw,sh);
+  txtCtx.clearRect(0,0,w,h);txtCtx.drawImage(tmpA,0,0,sw,sh,0,0,w,h);
+}
+
+/* ================= аудио ================= */
+let audioCtx,audioDest,srcNode,vidNode,analyser,musicWired=false,vidWired=false;
+const fftBuf=new Uint8Array(128);
+function ensureCtx(){
+  if(audioCtx)return;
+  audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+  analyser=audioCtx.createAnalyser();analyser.fftSize=256;
+  audioDest=audioCtx.createMediaStreamDestination();
+  analyser.connect(audioDest);analyser.connect(audioCtx.destination);
+}
+function ensureAudioGraph(){ // только по жесту пользователя
+  if(audioEl.src&&!musicWired){ensureCtx();srcNode=audioCtx.createMediaElementSource(audioEl);srcNode.connect(analyser);musicWired=true;}
+  if(S.hasVideo&&!vidWired){ensureCtx();vidNode=audioCtx.createMediaElementSource(bgvideo);vidNode.connect(analyser);vidWired=true;}
+  if(audioCtx)audioCtx.resume();
+}
+function audioLevels(){
+  if(!analyser)return {bass:0,level:0};
+  analyser.getByteFrequencyData(fftBuf);
+  let b=0;for(let i=1;i<9;i++)b+=fftBuf[i];
+  let a=0;for(let i=0;i<fftBuf.length;i++)a+=fftBuf[i];
+  return {bass:b/8/255,level:a/fftBuf.length/255};
+}
+
+/* ================= оверлеи ================= */
+const noiseTiles=[];
+(function(){ // предгенерированные тайлы зерна (условие совета №2)
+  for(let n=0;n<3;n++){
+    const c=document.createElement('canvas');c.width=256;c.height=256;
+    const g=c.getContext('2d'),d=g.createImageData(256,256);
+    for(let i=0;i<d.data.length;i+=4){const v=Math.random()*255|0;d.data[i]=d.data[i+1]=d.data[i+2]=v;d.data[i+3]=46;}
+    g.putImageData(d,0,0);noiseTiles.push(c);
+  }
+})();
+const scanTile=(function(){
+  const c=document.createElement('canvas');c.width=4;c.height=6;
+  const g=c.getContext('2d');g.fillStyle='rgba(0,0,0,.34)';g.fillRect(0,0,4,2);
+  return c;
+})();
+let vigCanvas=null;
+function getVig(){
+  if(vigCanvas)return vigCanvas;
+  vigCanvas=document.createElement('canvas');vigCanvas.width=cv.width;vigCanvas.height=cv.height;
+  const g=vigCanvas.getContext('2d');
+  const grad=g.createRadialGradient(cv.width/2,cv.height/2,Math.min(cv.width,cv.height)*0.42,cv.width/2,cv.height/2,Math.max(cv.width,cv.height)*0.72);
+  grad.addColorStop(0,'rgba(0,0,0,0)');grad.addColorStop(1,'rgba(0,0,0,.8)');
+  g.fillStyle=grad;g.fillRect(0,0,cv.width,cv.height);
+  return vigCanvas;
+}
+function drawOverlays(staticMode){
+  const W=cv.width,H=cv.height;
+  if(S.grain>0){
+    const tile=noiseTiles[staticMode?0:(Math.random()*noiseTiles.length|0)];
+    const ox=staticMode?0:Math.random()*256|0, oy=staticMode?0:Math.random()*256|0;
+    ctx.save();ctx.globalAlpha=S.grain/100;
+    ctx.translate(-ox,-oy);
+    ctx.fillStyle=ctx.createPattern(tile,'repeat');ctx.fillRect(0,0,W+256,H+256);
+    ctx.restore();
+  }
+  if(S.vhs>0){
+    const a=S.vhs/100;
+    // двойник-призрак
+    bctx.clearRect(0,0,W,H);bctx.drawImage(cv,0,0);
+    ctx.save();ctx.globalAlpha=a*0.14;ctx.drawImage(buf,3*RF(),0);ctx.restore();
+    // полосы
+    ctx.save();ctx.globalAlpha=a*0.55;
+    ctx.fillStyle=ctx.createPattern(scanTile,'repeat');ctx.fillRect(0,0,W,H);
+    ctx.restore();
+    // редкая линия трекинга
+    if(!staticMode&&Math.random()<0.07){
+      ctx.save();ctx.globalAlpha=a*0.5;ctx.fillStyle='#fff';
+      ctx.fillRect(0,Math.random()*H,W,2+Math.random()*3);ctx.restore();
+    }
+  }
+  if(S.scratch>0){ // царапины и пыль — короткие слабые штрихи, появляются рандомно то тут, то там
+    const a=S.scratch/100,rf=RF();
+    ctx.save();
+    if(!staticMode?Math.random()<0.22+0.5*a:true){ // не каждый кадр — рваное мерцание царапин
+      const lines=1+Math.round(Math.random()*(1+a*4));
+      for(let i=0;i<lines;i++){
+        ctx.globalAlpha=a*(0.05+Math.random()*0.16);      // слабо заметны
+        ctx.fillStyle=Math.random()<0.6?'#fff':'#000';
+        const x=Math.random()*W, y=Math.random()*H*0.9;
+        const len=(12+Math.random()*80)*rf, w=(0.6+Math.random()*1.1)*rf;
+        const ang=(Math.random()-0.5)*0.3;                // почти вертикальные, лёгкий наклон
+        ctx.save();ctx.translate(x,y);ctx.rotate(ang);ctx.fillRect(-w/2,0,w,len);ctx.restore();
+      }
+    }
+    const spots=staticMode?Math.round(a*10):Math.round(a*22*Math.random());
+    for(let i=0;i<spots;i++){
+      ctx.globalAlpha=a*(0.12+Math.random()*0.4);
+      ctx.fillStyle=Math.random()<0.5?'#fff':'#000';
+      const x=Math.random()*W,y=Math.random()*H,s=(1+Math.random()*2.5)*rf;
+      ctx.fillRect(x,y,s,s);
+    }
+    ctx.restore();
+  }
+  if(S.flicker>0&&!staticMode){ // мерцание экспозиции — дёрганый свет party-cam
+    const a=S.flicker/100,tt=performance.now()/1000;
+    const f=Math.sin(tt*19)*0.5+(Math.random()-0.5);
+    ctx.save();ctx.globalAlpha=a*Math.min(0.4,Math.abs(f)*0.4);
+    ctx.globalCompositeOperation=f>0?'overlay':'multiply';
+    ctx.fillStyle=f>0?'#fff':'#000';ctx.fillRect(0,0,W,H);ctx.restore();
+  }
+  if(S.vig>0){
+    ctx.save();ctx.globalAlpha=S.vig/100;ctx.drawImage(getVig(),0,0);ctx.restore();
+  }
+}
+function hexToRgb(h){const m=/^#?([0-9a-f]{6})$/i.exec(h||'');if(!m)return{r:128,g:128,b:128};
+  const n=parseInt(m[1],16);return{r:(n>>16)&255,g:(n>>8)&255,b:n&255};}
+
+/* ================= зашакаливание: кадр «с дешёвого телефона» ================= */
+/* у каждого стиля СВОЯ сила 0..100 (S.shakalLv) — активные стили складываются в один микс;
+   общий грейд (серость/контраст/тон) тянется за самым сильным стилем */
+const BAYER=[[0,8,2,10],[12,4,14,6],[3,11,1,9],[15,7,13,5]]; // 4×4 упорядоченный дизеринг
+function shakalize(staticMode){
+  const L=S.shakalLv;
+  const lp=L.pixels/100,ls=L.smear/100,ld=L.dither/100,lb=L.blocks/100,lnz=L.noise/100,lc=L.crush/100;
+  const lv=Math.max(lp,ls,ld,lb,lnz,lc);               // общий уровень = самый сильный стиль
+  if(lv<=0)return;
+  const W=cv.width, H=cv.height, long=Math.max(W,H);
+  // разрешение: мягкий спад от общего уровня; «хрустящие» (пиксели/дизер/блоки) роняют жёстче — худшее побеждает
+  let targetPx=1040-620*Math.pow(lv,0.7);
+  const lCr=Math.max(lp,ld,lb);
+  if(lCr>0)targetPx=Math.min(targetPx,720-570*Math.pow(lCr,0.7));
+  const scl=Math.max(0.05,Math.round(targetPx)/long);
+  const sw=Math.max(8,Math.round(W*scl)), sh=Math.max(8,Math.round(H*scl));
+  shk.width=sw;shk.height=sh;
+  shkCtx.imageSmoothingEnabled=true;
+  shkCtx.clearRect(0,0,sw,sh);shkCtx.drawImage(cv,0,0,sw,sh);
+  const id=shkCtx.getImageData(0,0,sw,sh), p=id.data;
+
+  if(lb>0){ // блоки: макро-сетка jpeg-подобных квадратов (сэмпл угла блока) — до грейда
+    const B=Math.max(2,Math.round(2+6*lb)), src=p.slice();
+    for(let y=0;y<sh;y++){const by=y-(y%B);
+      for(let x=0;x<sw;x++){const bx=x-(x%B),si=(by*sw+bx)*4,di=(y*sw+x)*4;
+        p[di]=src[si];p[di+1]=src[si+1];p[di+2]=src[si+2];}}
+  }
+
+  // грейд-параметры: базовый холодный/серый от общего уровня; пережим перекрывает своей силой
+  let sat=1-0.4*lv, con=1+0.42*lv, blackLift=0;
+  if(lc>0){sat=1+0.75*lc; con=1+1.05*lc; blackLift=-26*lc;} // пережим — перенасыщенный контрастный дип-фрай
+  const tint=hexToRgb(S.shakalTint), tk=lv*0.45, tr=(tint.r-128)*tk, tg=(tint.g-128)*tk, tb=(tint.b-128)*tk;
+  let bandStep=0;                                      // квантование → компрессионные полосы (пиксели/мыло без дизера)
+  if(ld<=0){const cand=Math.max(lp>0?46*Math.pow(lp,1.3):0, ls>0?64*Math.pow(ls,1.3):0);
+    if(cand>0)bandStep=1+Math.round(cand);}
+  const levels=ld>0?Math.max(2,Math.round(6-4*ld)):0, stepL=ld>0?255/(levels-1):0;
+  let nz=(staticMode?0:1)*(ls>0?42:58)*lv;             // сенсорное зерно = серое яркостное
+  if(lnz>0)nz+=(staticMode?0:1)*80*lnz;
+
+  for(let i=0;i<p.length;i+=4){
+    const px=(i>>2)%sw, py=(i>>2)/sw|0;
+    let r=p[i],g=p[i+1],b=p[i+2];
+    const l0=0.299*r+0.587*g+0.114*b;
+    r=l0+(r-l0)*sat; g=l0+(g-l0)*sat; b=l0+(b-l0)*sat;          // насыщенность вокруг яркости
+    r=(r-128)*con+128; g=(g-128)*con+128; b=(b-128)*con+128;    // контраст вокруг середины
+    r+=tr+blackLift; g+=tg+blackLift; b+=tb+blackLift;          // тон + (для пережима) провал в чёрный
+    if(nz){const m=(Math.random()-0.5)*nz; r+=m+(Math.random()-0.5)*nz*0.35; g+=m+(Math.random()-0.5)*nz*0.35; b+=m+(Math.random()-0.5)*nz*0.35;}
+    if(ld>0){const thr=BAYER[py&3][px&3]/16-0.5;                // упорядоченный дизеринг
+      r=Math.round(r/stepL+thr)*stepL; g=Math.round(g/stepL+thr)*stepL; b=Math.round(b/stepL+thr)*stepL;}
+    else if(bandStep>1){r=Math.round(r/bandStep)*bandStep; g=Math.round(g/bandStep)*bandStep; b=Math.round(b/bandStep)*bandStep;}
+    p[i]=r<0?0:r>255?255:r; p[i+1]=g<0?0:g>255?255:g; p[i+2]=b<0?0:b>255?255:b;
+  }
+
+  shkCtx.putImageData(id,0,0);
+  // апскейл: дизер/пиксели/блоки — чётко; мыло — мягко; иначе блоки на высоком уровне
+  const crisp=ld>0||lp>0||lb>0;
+  ctx.imageSmoothingEnabled=crisp?false:(ls>0?true:lv<0.75);
+  ctx.drawImage(shk,0,0,sw,sh,0,0,W,H);
+  ctx.imageSmoothingEnabled=true;
+}
+
+/* ================= главный кадр ================= */
+function coverDraw(media,mw,mh){
+  const W=cv.width,H=cv.height,ir=mw/mh,cr=W/H;let dw,dh;
+  if(ir>cr){dh=H;dw=H*ir;}else{dw=W;dh=W/ir;}
+  ctx.drawImage(media,(W-dw)/2,(H-dh)/2,dw,dh);
+}
+function draw(staticMode){
+  const t=staticMode?0:(performance.now()-animStart)/1000;
+  const W=cv.width,H=cv.height,rf=RF();
+  ctx.clearRect(0,0,W,H);
+
+  /* фон: картинка/видео, иначе чёрный */
+  ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);
+  if(S.bg==='image'&&S.img)coverDraw(S.img,S.img.width,S.img.height);
+  else if(S.bg==='video'&&S.hasVideo&&bgvideo.readyState>=2)coverDraw(bgvideo,bgvideo.videoWidth,bgvideo.videoHeight);
+  if(S.dim>0){ctx.fillStyle=`rgba(0,0,0,${S.dim/100})`;ctx.fillRect(0,0,W,H);}
+
+  /* текст */
+  let full=document.getElementById('text').value;
+  const syncOn=S.sync!=='off'&&sync.units.length>0&&!staticMode;
+  let syncShown=null,animK=-1; // animK — активный ключ под плейхедом (для пер-ключевой анимации)
+  if(syncOn){
+    const ct=tNow()-audioOffset; // время в координатах аудио-клипа (в преролле — отрицательное, слова молчат)
+    let k=-1;
+    for(let i=0;i<sync.marks.length;i++){if(sync.marks[i]+sync.offset<=ct)k=i;else break;}
+    animK=k;
+    if(S.sync==='accum'){ // размер стабильный — по всем словам, показ по меткам
+      syncShown=k>=0?sync.units.slice(0,k+1).join(' '):'';
+      full=sync.units.join(' ');
+    }else if(S.sync==='line'){ // слова строки копятся ровно по твоим нажатиям; первое слово новой строки стирает предыдущую
+      if(k>=0){
+        const li=sync.lineOf[k];
+        let s=k;while(s>0&&sync.lineOf[s-1]===li)s--;
+        syncShown=sync.units.slice(s,k+1).join(' ');
+      }else syncShown='';
+      // единый кегль по самой длинной строке, чтобы строки не «прыгали»
+      txtCtx.font=`700 100px ${S.font}`;
+      const cand=sync.lineTexts.length?sync.lineTexts:[' '];
+      let longest=cand[0],mw=0;
+      for(const l of cand){const w=txtCtx.measureText(l).width;if(w>mw){mw=w;longest=l;}}
+      full=longest;
+    }else full=k>=0?sync.units[k]:'';
+  }
+  if(S.lower){full=full.toLowerCase();if(syncShown!==null)syncShown=syncShown.toLowerCase();}
+  let fs,lines;
+  if(S.syncHoriz){ // горизонт: одна линия без переносов — и для синхро, и для обычного текста
+    if(syncShown===null)full=full.replace(/\n+/g,' '); // переносы обычного текста склеиваем в линию
+    txtCtx.font=`700 100px ${S.font}`;
+    const w100=Math.max(1,txtCtx.measureText(full).width*S.squeeze);
+    const fit=Math.min(W*0.86*100/w100,H*0.34);
+    fs=S.autoFit?fit:Math.min(S.size*rf,fit); // ручной размер работает и в горизонте (кап по ширине, чтобы не вылезло)
+    lines=[syncShown!==null?syncShown:full];
+  }else{
+    const lay=layoutText(full); // размер всегда по полному тексту
+    fs=lay.fs;lines=lay.lines;
+    if(syncShown!==null){
+      txtCtx.font=`700 ${fs}px ${S.font}`;
+      lines=S.autoFit?wrapText(txtCtx,syncShown,W*0.80/S.squeeze):wrapText(txtCtx,syncShown,(W-120*rf)/S.squeeze);
+    }
+  }
+  /* эффективная анимация: пер-ключевая перекрывает общую, когда плейхед на ключе */
+  const effAnim=(syncOn&&animK>=0&&sync.anims[animK])?sync.anims[animK]:S.anim;
+  if(!staticMode&&!syncOn&&effAnim==='type'){
+    const total=full.length,per=0.06,n=Math.min(Math.floor((t%(total*per+1.4))/per),total);
+    const shown=full.slice(0,n);
+    txtCtx.font=`700 ${fs}px ${S.font}`;
+    lines=S.syncHoriz?[shown]:(S.autoFit?wrapText(txtCtx,shown,W*0.80/S.squeeze):wrapText(txtCtx,shown,(W-120*rf)/S.squeeze));
+  }
+  if(!staticMode&&!syncOn&&effAnim==='words'){
+    const words=full.split(/\s+/).filter(Boolean);
+    const n=Math.min(Math.floor(t/0.35)%(words.length+3)+1,words.length);
+    const shown=words.slice(0,n).join(' ');
+    txtCtx.font=`700 ${fs}px ${S.font}`;
+    lines=S.syncHoriz?[shown]:(S.autoFit?wrapText(txtCtx,shown,W*0.80/S.squeeze):wrapText(txtCtx,shown,(W-120*rf)/S.squeeze));
+  }
+  /* «печать»/«по словам» внутри активного ключа: раскрытие от момента его метки */
+  if(!staticMode&&syncOn&&animK>=0&&(effAnim==='type'||effAnim==='words')){
+    const segText=syncShown!==null?syncShown:full;
+    if(segText){
+      const segStart=(sync.marks[animK]||0)+sync.offset;
+      const tSeg=Math.max(0,(tNow()-audioOffset)-segStart);
+      let shown;
+      if(effAnim==='type'){shown=segText.slice(0,Math.min(segText.length,Math.floor(tSeg/0.05)));}
+      else{const ws=segText.split(/\s+/).filter(Boolean);shown=ws.slice(0,Math.min(ws.length,Math.floor(tSeg/0.18)+1)).join(' ');}
+      txtCtx.font=`700 ${fs}px ${S.font}`;
+      lines=S.syncHoriz?[shown]:(S.autoFit?wrapText(txtCtx,shown,W*0.80/S.squeeze):wrapText(txtCtx,shown,(W-120*rf)/S.squeeze));
+    }
+  }
+
+  const lh=fs*1.08, blockH=lines.length*lh;
+  let baseY;
+  if(S.vpos==='top')baseY=110*rf;
+  else if(S.vpos==='bottom')baseY=H-110*rf-blockH;
+  else baseY=(H-blockH)/2;
+
+  /* слой текста */
+  txtCtx.clearRect(0,0,W,H);
+  txtCtx.font=`700 ${fs}px ${S.font}`;
+  txtCtx.fillStyle=S.textColor;txtCtx.textBaseline='top';
+  txtCtx.lineJoin='round';txtCtx.miterLimit=2;
+  let y=baseY;
+  for(const ln of lines){
+    const tw=txtCtx.measureText(ln).width*S.squeeze;
+    let x;
+    if(S.align==='left')x=60*rf;
+    else if(S.align==='right')x=W-60*rf-tw;
+    else x=(W-tw)/2;
+    txtCtx.save();txtCtx.translate(x,y);txtCtx.scale(S.squeeze,1);
+    if(S.outline>0){ // обводка под заливкой: lineWidth×2, половина уходит под глиф
+      txtCtx.strokeStyle=S.outlineColor;txtCtx.lineWidth=S.outline*rf*2;
+      txtCtx.strokeText(ln,0,0);
+    }
+    txtCtx.fillText(ln,0,0);txtCtx.restore();
+    if(S.strike&&ln.trim()){
+      txtCtx.fillRect(x-fs*0.06,y+fs*0.46,tw+fs*0.12,Math.max(3,fs*0.075));
+    }
+    y+=lh;
+  }
+  // размытие слоя = «менее чёткие буквы»: всегда лёгкий фетр краёв + пользовательское размытие
+  blurLayer((S.blur+1.2)*rf);
+
+  /* эффекты слоя */
+  let alpha=1,scale=1,dx=0,dy=0;
+  if(!staticMode){
+    if(effAnim==='glitch'){const s=S.glShake/100;dx=(Math.random()-0.5)*16*s*rf;dy=(Math.random()-0.5)*16*s*rf;} // тряска встроена в глитч
+    if(S.react==='shake'){const {level}=audioLevels();dx+=(Math.random()-0.5)*level*16*rf;dy+=(Math.random()-0.5)*level*16*rf;}
+  }
+  ctx.save();
+  ctx.globalAlpha=alpha;
+  const cxp=W/2, cyp=baseY+blockH/2;
+  ctx.translate(cxp+dx,cyp+dy);
+  if(S.mirror)ctx.scale(-1,1);
+  ctx.scale(scale,scale);
+  ctx.translate(-cxp,-cyp);
+  if(effAnim==='glitch'&&!staticMode){
+    const st=S.glStrength/100, art=S.glArt/100, nz=S.glNoise/100;
+    ctx.drawImage(txtL,0,0);
+    if(st>0){ // RGB-двойники + рваные срезы — сила глитча
+      const off=(3+20*st)*rf;
+      ctx.globalAlpha=alpha*(0.25+0.35*st);
+      ctx.drawImage(txtL,off,0);ctx.drawImage(txtL,-off,0);
+      ctx.globalAlpha=alpha;
+      const n=Math.round((1+7*st)*(0.5+Math.random()));
+      for(let i=0;i<n;i++){
+        const sy=Math.random()*H, sh=(6+Math.random()*30)*rf, dxs=(Math.random()-0.5)*W*0.16*st;
+        ctx.drawImage(txtL,0,sy,W,sh,dxs,sy,W,sh);
+      }
+    }
+    if(art>0){ // артефакты: куски текста улетают в стороны, могут выйти за рамки шрифта
+      const count=Math.round(art*12*Math.random());
+      for(let i=0;i<count;i++){
+        const bw=(10+Math.random()*140)*rf, bh=(4+Math.random()*22)*rf;
+        const sx=Math.random()*W, sy=Math.random()*H;
+        const dxs=sx+(Math.random()-0.5)*W*0.7*art, dys=sy+(Math.random()-0.5)*H*0.18*art;
+        ctx.drawImage(txtL,sx,sy,bw,bh,dxs,dys,bw,bh);
+      }
+    }
+    if(nz>0){ // шум артефактов: рваные точки/полоски цветом текста и чёрным
+      const nc=Math.round(nz*60*Math.random());
+      for(let i=0;i<nc;i++){
+        ctx.globalAlpha=alpha*(0.15+0.6*Math.random())*Math.min(1,nz+0.2);
+        ctx.fillStyle=Math.random()<0.5?S.textColor:'#000';
+        ctx.fillRect(Math.random()*W,Math.random()*H,(1+Math.random()*10)*rf,(1+Math.random()*4)*rf);
+      }
+      ctx.globalAlpha=alpha;
+    }
+  }else{
+    ctx.drawImage(txtL,0,0);
+  }
+  ctx.restore();
+
+  drawOverlays(staticMode);
+  shakalize(staticMode); // финальный «дешёвый телефон» поверх всего кадра
+}
+
+/* ================= синхро: tap-разметка слов ================= */
+const tapBtn=document.getElementById('tapBtn'), markBtn=document.getElementById('markBtn');
+function buildUnits(){
+  // units всегда слова (тап = слово в любом режиме); структура строк замораживается рядом
+  const lines=document.getElementById('text').value.split('\n').map(s=>s.trim()).filter(Boolean);
+  sync.lineOf=[];sync.lineTexts=[];
+  const words=[];
+  lines.forEach((l,li)=>{
+    const ws=l.split(/\s+/).filter(Boolean);
+    sync.lineTexts.push(ws.join(' '));
+    ws.forEach(w=>{words.push(w);sync.lineOf.push(li);});
+  });
+  return words;
+}
+function renderTape(){
+  const tape=document.getElementById('syncTape');
+  tape.innerHTML='';
+  sync.units.forEach((u,i)=>{
+    if(i>0&&sync.lineOf[i]!==sync.lineOf[i-1]){const b=document.createElement('i');b.className='tbr';tape.appendChild(b);}
+    const s=document.createElement('span');
+    s.textContent=u.length>24?u.slice(0,24)+'…':u;
+    if(i<sync.idx){s.className='done';s.title=sync.marks[i].toFixed(2)+' с — клик: переразметить отсюда';}
+    else if(i===sync.idx&&sync.marking){s.className='next';s.title='следующее';}
+    else s.title='клик: переразметить отсюда';
+    s.onclick=()=>remarkFrom(i);
+    tape.appendChild(s);
+  });
+  // авто-прокрутка ленты: как только «следующее» слово доходит до последней видимой строки — лента съезжает на строку,
+  // чтобы под ним всегда была видна ещё одна строка (и обратно вверх при откате Backspace)
+  const nx=tape.querySelector('span.next');
+  if(nx&&tape.clientHeight){
+    const rowH=nx.offsetHeight+5; // высота строки ленты с зазором
+    const bot=nx.offsetTop+nx.offsetHeight;
+    if(bot+rowH>tape.scrollTop+tape.clientHeight)tape.scrollTop=bot+rowH-tape.clientHeight;
+    else if(nx.offsetTop<tape.scrollTop+4)tape.scrollTop=Math.max(0,nx.offsetTop-rowH);
+  }
+  const next=sync.units[sync.idx];
+  tapBtn.textContent=sync.marking?(next?'ЖМИ → '+next:'ЖМИ'):'ЖМИ';
+  tapBtn.classList.toggle('hide',!sync.marking);
+  markBtn.textContent=sync.marking?'⏹ хватит размечать':'⏺ разметить под трек';
+  renderDots(); // кружки на дорожке живут вместе с лентой
+}
+function startMarking(fromIdx){
+  if(!audioEl.src){alert('сначала загрузи музыку во вкладке «звук»');return;}
+  if(S.sync==='off'){S.sync='word';syncControls();}
+  if(fromIdx===undefined||!sync.units.length){sync.units=buildUnits();sync.anims.length=0;fromIdx=Math.min(fromIdx||0,sync.units.length);}
+  if(!sync.units.length){alert('во вкладке «текст» пусто — напиши слова песни');return;}
+  sync.idx=fromIdx;sync.marks.length=fromIdx;sync.marking=true;
+  ensureAudioGraph();
+  seekAll(audioOffset+Math.max(0,(sync.marks[fromIdx-1]||0)-1.2)); // чуть раньше, чтобы поймать ритм
+  animStart=performance.now();
+  followSuspended=false; // при разметке дорожка едет за плейхедом
+  playAll();
+  renderTape();
+}
+function stopMarking(pauseAudio){
+  sync.marking=false;
+  if(pauseAudio)audioEl.pause();
+  renderTape();
+}
+function remarkFrom(i){startMarking(i);}
+function tap(){
+  if(!sync.marking||sync.idx>=sync.units.length)return;
+  pushHistory();
+  sync.marks[sync.idx]=audioEl.currentTime;
+  sync.idx++;
+  if(sync.idx>=sync.units.length)stopMarking(false); // всё размечено — трек играет, сразу видно результат
+  else renderTape();
+}
+function undoTap(){
+  if(!sync.marking||sync.idx===0)return;
+  sync.idx--;
+  const removedT=sync.marks[sync.idx];   // время только что снятой (последней) метки
+  sync.marks.length=sync.idx;
+  pauseAll();                            // трек встаёт — не мчится дальше через соседние ключи
+  // остаёмся ровно на снятом кадре (последнем), а не откатываемся к предыдущему ключу — так проще переразметить его же
+  seekAll(audioOffset+(removedT!=null?removedT:(sync.marks[sync.idx-1]||0)));
+  followSuspended=false;
+  renderTape();
+}
+markBtn.onclick=()=>{markBtn.blur();sync.marking?stopMarking(true):startMarking();}; // blur: иначе ПРОБЕЛ после клика жмёт кнопку заново
+tapBtn.addEventListener('pointerdown',e=>{e.preventDefault();tap();});
+document.getElementById('clearMarks').onclick=()=>{
+  if(!sync.units.length&&!sync.marks.length)return;
+  if(!confirm('Стереть всю разметку слов? Вернуть можно через Ctrl+Z.'))return; // подтверждение
+  pushHistory(); // разметку можно вернуть через Ctrl+Z
+  sync.units=[];sync.marks.length=0;sync.anims.length=0;sync.idx=0;sync.marking=false;audioEl.pause();renderTape();
+};
+document.addEventListener('keydown',e=>{
+  const el=document.activeElement;
+  const typing=el&&(el.tagName==='INPUT'||el.tagName==='TEXTAREA'||el.isContentEditable);
+  if(e.code==='Space'){ // пробел = пауза/продолжение всего трека (кроме ввода в поля)
+    if(typing)return;
+    e.preventDefault();toggleTransport();return;
+  }
+  if(!sync.marking||typing)return; // клавиши разметки — только в режиме разметки и не при вводе
+  if(e.code==='Enter'){e.preventDefault();tap();}          // ENTER = отметить слово
+  else if(e.code==='Backspace'){e.preventDefault();undoTap();}
+  else if(e.code==='Escape'){e.preventDefault();stopMarking(true);}
+});
+audioEl.addEventListener('ended',()=>{if(sync.marking)stopMarking(false);});
+const syncOffEl=document.getElementById('syncOff'),
+      syncOffValEl=document.getElementById('syncOffVal'),
+      syncOffLockEl=document.getElementById('syncOffLock'),
+      syncOffManualEl=document.getElementById('syncOffManual');
+const AUTO_OFFSET_BASE=-0.12; // сдвиг появления при скорости 1× (сек); масштабируется скоростью
+function fmtOffMs(ms){ms=Math.round(ms);return (ms>0?'+':ms<0?'−':'')+Math.abs(ms)+' мс';}
+function refreshAutoOffset(){ // авто: чем ниже скорость записи — тем меньше сдвиг
+  if(!sync.autoOffset)return;
+  sync.offset=AUTO_OFFSET_BASE*speed;
+  const ms=Math.round(sync.offset*1000);
+  syncOffEl.value=ms;
+  syncOffValEl.textContent=fmtOffMs(ms);
+}
+syncOffEl.addEventListener('input',e=>{ // активно только в ручном режиме (галочка)
+  sync.offset=e.target.value/1000;
+  syncOffValEl.textContent=fmtOffMs(+e.target.value);
+});
+syncOffManualEl.addEventListener('change',e=>{
+  const manual=e.target.checked;
+  sync.autoOffset=!manual;
+  syncOffEl.disabled=!manual;
+  syncOffLockEl.classList.toggle('locked',!manual);
+  syncOffValEl.classList.toggle('auto',!manual);
+  if(manual){ // стартуем ручную настройку с текущего авто-значения
+    const ms=Math.round(sync.offset*1000);
+    syncOffEl.value=ms;syncOffValEl.textContent=fmtOffMs(ms);
+  }else refreshAutoOffset();
+});
+
+/* ================= синхро: дорожка (CapCut-стиль: зум/панорама/линейка/ключевые кадры) ================= */
+const tl=document.getElementById('tl'),tlBody=document.getElementById('tlBody'),
+      tlWave=document.getElementById('tlWave'),tlCtx=tlWave.getContext('2d'),
+      tlRuler=document.getElementById('tlRuler'),tlHead=document.getElementById('tlHead'),
+      tlDots=document.getElementById('tlDots'),tlPlay=document.getElementById('tlPlay'),tlTime=document.getElementById('tlTime');
+const deck=document.getElementById('deck'),deckWords=document.getElementById('deckWords'),deckName=document.getElementById('deckName');
+const tlZoom=document.getElementById('tlZoom'),tlZoomIn=document.getElementById('tlZoomIn'),tlZoomOut=document.getElementById('tlZoomOut');
+const tlVideo=document.getElementById('tlVideo'),tlVClip=document.getElementById('tlVClip'),tlAClip=document.getElementById('tlAClip');
+const mTimeEl=document.getElementById('mTime'),mPlayEl=document.getElementById('mPlay');
+
+/* аудио-клип можно сдвигать относительно старта видео (таймлайн начинается с видео = 0) */
+let audioOffset=0;   // сдвиг аудио-клипа от старта таймлайна (сек); 0 = приклеен к старту видео
+let preRoll=false;   // плейхед в преролле (до audioOffset): аудио ещё молчит, часы ведём сами
+let vT=0,vLast=0;    // виртуальные часы таймлайна
+function tlDur(){return audioOffset+trackDur();}
+function isPlaying(){return preRoll||!audioEl.paused;}
+function tNow(){return !audioEl.paused?audioOffset+audioEl.currentTime:vT;}
+
+let waveData=null,waveSR=44100;      // декодированный канал — волну рисуем попиксельно под текущий зум
+let waveCanvas=null,waveKey='';       // офскрин отрисованной волны + ключ вида (перерисовка только при смене вида)
+const MIN_SPAN=0.75;                  // предел зума: столько секунд во всю ширину
+const GRID=0.5, SNAP_PX=8;            // сетка ключей: шаг 0.5 с, магнит в 8 css-px
+const view={t0:0,span:0};             // окно дорожки: t0 — время левого края, span — сколько секунд видно
+let followSuspended=false;            // авто-слежение выключается, пока таскаешь дорожку/курсор
+function gridStepPx(){return GRID/view.span*(tlBody.clientWidth||0);} // css-px между линиями сетки на текущем зуме
+function snapToGrid(t){ // мягкий магнит: только когда сетка различима и ключ рядом с линией; тап-разметка сюда НЕ ходит
+  const w=tlBody.clientWidth;
+  if(!w||gridStepPx()<14)return t;
+  const g=Math.round(t/GRID)*GRID;
+  return Math.abs(t-g)*(w/view.span)<=SNAP_PX?g:t;
+}
+
+function buildWave(ab){ waveData=ab.getChannelData(0); waveSR=ab.sampleRate||44100; waveCanvas=null;waveKey=''; }
+function trackDur(){
+  if(isFinite(audioEl.duration)&&audioEl.duration>0)return audioEl.duration;
+  return waveData?waveData.length/waveSR:0;
+}
+function clampView(){
+  const d=tlDur()||1;
+  if(!(view.span>0))view.span=d;
+  view.span=Math.min(Math.max(view.span,MIN_SPAN),d);
+  view.t0=Math.min(Math.max(view.t0,0),Math.max(0,d-view.span));
+}
+function resetView(){const d=tlDur();view.span=d||1;view.t0=0;waveCanvas=null;waveKey='';syncZoomSlider();}
+function maxZoom(){const d=tlDur()||1;return Math.max(1,d/MIN_SPAN);}
+function fmtT(s){s=Math.max(0,s)|0;return (s/60|0)+':'+String(s%60).padStart(2,'0');}
+
+function prerenderWave(W,H){ // рисуем видимое окно [t0..t0+span] попиксельно из waveData
+  waveCanvas=document.createElement('canvas');waveCanvas.width=W;waveCanvas.height=H;
+  const g=waveCanvas.getContext('2d');
+  if(gridStepPx()>=14){ // сетка 0.5 с под волной — к ней магнитятся ромбики; целые секунды чуть ярче
+    const first=Math.ceil(view.t0/GRID-1e-6)*GRID;
+    for(let t=first;t<=view.t0+view.span+1e-6;t+=GRID){
+      g.fillStyle=Math.abs(t-Math.round(t))<1e-3?'rgba(233,236,232,.16)':'rgba(233,236,232,.08)';
+      g.fillRect(Math.round((t-view.t0)/view.span*W),0,1,H);
+    }
+  }
+  g.fillStyle='#5a6169';
+  const d=trackDur(),n=waveData?waveData.length:0;
+  if(waveData&&d>0){
+    for(let x=0;x<W;x++){
+      const ta=view.t0+(x/W)*view.span-audioOffset, tb=view.t0+((x+1)/W)*view.span-audioOffset;
+      if(tb<=0||ta>=d)continue; // за пределами аудио-клипа — волны нет
+      let s=Math.floor(Math.max(0,ta)/d*n), e=Math.floor(tb/d*n); if(e<=s)e=s+1; if(e>n)e=n; if(s<0)s=0;
+      let m=0;const stp=Math.max(1,Math.floor((e-s)/32));
+      for(let j=s;j<e;j+=stp){const v=Math.abs(waveData[j]);if(v>m)m=v;}
+      const bh=Math.max(2,m*H*0.92);
+      g.fillRect(x,(H-bh)/2,1,bh);
+    }
+  } else g.fillRect(0,H/2-1,W,2);
+}
+function tlFrame(){
+  // часы: в преролле (аудио ещё не началось) время ведём сами, дальше клок = аудио
+  const nowP=performance.now(),dtp=Math.min(0.1,(nowP-vLast)/1000);vLast=nowP;
+  if(preRoll){
+    vT+=dtp*speed;
+    if(vT>=audioOffset){preRoll=false;audioEl.currentTime=Math.max(0,vT-audioOffset);audioEl.play().catch(()=>{});}
+  }else if(!audioEl.paused)vT=audioOffset+audioEl.currentTime;
+  const w=tlBody.clientWidth,h=tlBody.clientHeight;
+  if(!w)return; // дека скрыта — считать нечего
+  const d=tlDur();
+  if(d>0&&!(view.span>0))resetView();
+  clampView();
+  // авто-слежение за плейхедом при игре (CapCut): доехал до правого края — страница прыгает вперёд
+  if(d>0&&isPlaying()&&!followSuspended){
+    const p=(tNow()-view.t0)/view.span;
+    if(p>0.9||p<0)view.t0=Math.min(Math.max(0,tNow()-view.span*0.1),Math.max(0,d-view.span));
+  }
+  const dpr=Math.min(devicePixelRatio||1,2),W=Math.round(w*dpr),H=Math.round(h*dpr);
+  if(tlWave.width!==W||tlWave.height!==H){tlWave.width=W;tlWave.height=H;waveKey='';}
+  const key=W+'x'+H+'|'+view.t0.toFixed(4)+'|'+view.span.toFixed(4)+'|'+audioOffset.toFixed(3)+'|'+(waveData?waveData.length:0);
+  if(key!==waveKey){prerenderWave(W,H);waveKey=key;}
+  tlCtx.clearRect(0,0,W,H);
+  tlCtx.drawImage(waveCanvas,0,0);
+  if(d>0){ // прогресс до плейхеда — лёгкая светлая заливка
+    const px=(tNow()-view.t0)/view.span*W;
+    if(px>0){tlCtx.save();tlCtx.globalCompositeOperation='source-atop';tlCtx.fillStyle='rgba(233,236,232,.15)';tlCtx.fillRect(0,0,Math.min(px,W),H);tlCtx.restore();}
+  }
+  // плейхед — css-линия через линейку и обе дорожки
+  const headPx=d>0?((tNow()-view.t0)/view.span)*w:0;
+  const inView=headPx>=-2&&headPx<=w+2;
+  tlHead.style.display=inView?'block':'none';
+  tlHead.style.left=headPx+'px';
+  tlTime.textContent=fmtT(tNow())+' / '+fmtT(d);
+  if(mTimeEl)mTimeEl.textContent=tlTime.textContent;
+  tlPlay.textContent=isPlaying()?'⏸':'▶';
+  if(mPlayEl)mPlayEl.textContent=isPlaying()?'⏸':'▶';
+  if(d>0){ // клип-полоски: видео тянется на весь таймлайн, аудио — от audioOffset
+    tlVClip.style.left=((0-view.t0)/view.span*100)+'%';
+    tlVClip.style.width=(d/view.span*100)+'%';
+    if(!tlAClip.classList.contains('hide')&&trackDur()>0){
+      tlAClip.style.left=((audioOffset-view.t0)/view.span*100)+'%';
+      tlAClip.style.width=(trackDur()/view.span*100)+'%';
+    }
+  }
+  positionDots();
+  // подсветка звучащего слова: и кнопка внизу, и ромбик
+  let k=-1;const ct=tNow()-audioOffset;
+  for(let i=0;i<sync.marks.length;i++){if(sync.marks[i]+sync.offset<=ct)k=i;else break;}
+  if(k!==deckActive){
+    deckActive=k;
+    for(let i=0;i<deckBtns.length;i++)deckBtns[i].classList.toggle('on',i===k);
+    for(let i=0;i<keyEls.length;i++)keyEls[i].classList.toggle('on',i===k);
+    if(k>=0&&deckBtns[k])deckWords.scrollLeft=deckBtns[k].offsetLeft-(deckWords.clientWidth-deckBtns[k].offsetWidth)/2;
+    if(animScope==='key'&&typeof refreshAnimScope==='function')refreshAnimScope(); // цель анимации = ключ под плейхедом
+  }
+}
+let deckActive=-1,deckBtns=[];
+function renderDeckWords(){
+  deckWords.innerHTML='';deckBtns=[];
+  const n=Math.min(sync.marks.length,sync.units.length);
+  for(let i=0;i<n;i++){
+    if(i>0&&sync.lineOf[i]!==sync.lineOf[i-1]){const d=document.createElement('i');d.className='dbr';deckWords.appendChild(d);}
+    const b=document.createElement('button');
+    b.textContent=sync.units[i];
+    b.title=fmtT(sync.marks[i])+' — прыгнуть сюда и играть';
+    b.onclick=()=>{seekAll(Math.max(0,sync.marks[i]+audioOffset-0.5));playAll();};
+    deckWords.appendChild(b);deckBtns.push(b);
+  }
+  deckActive=-2; // форс-обновление подсветки на ближайшем кадре
+}
+let keyEls=[];
+let keyDrag=null; // драг ромбика (снимок состояния до переноса хранится в keyDrag.snap для отмены)
+function renderDots(){
+  renderDeckWords(); // кнопки-слова живут вместе с ромбиками
+  tlDots.innerHTML='';keyEls=[];
+  const d=trackDur();if(!d)return;
+  sync.marks.forEach((m,i)=>{
+    const el=document.createElement('div');el.className='tlkey'+(sync.anims[i]?' hasanim':'');
+    el.title=(sync.units[i]||'')+' · '+m.toFixed(2)+' с'+(sync.anims[i]?' · анимация: '+sync.anims[i]:'')+' — клик: правка · тяни: перенос · правый клик: удалить';
+    el.addEventListener('pointerdown',e=>{
+      if(e.pointerType==='mouse'&&e.button!==0)return; // правый клик мышью → contextmenu, не драг
+      e.stopPropagation();e.preventDefault();
+      keyDrag={i,el,x0:e.clientX,t0:sync.marks[i]+audioOffset,moved:false,snap:snapSync()}; // t0 в координатах таймлайна
+      try{el.setPointerCapture(e.pointerId);}catch(_){}
+    });
+    el.addEventListener('pointermove',e=>{
+      if(!keyDrag||keyDrag.el!==el)return;
+      if(Math.abs(e.clientX-keyDrag.x0)>4)keyDrag.moved=true;
+      if(!keyDrag.moved)return;
+      const r=tlBody.getBoundingClientRect();
+      const t=snapToGrid(keyDrag.t0+(e.clientX-keyDrag.x0)/r.width*view.span)-audioOffset; // магнит в таймлайне → в координаты аудио
+      const lo=i>0?sync.marks[i-1]+0.01:0;                                  // не дальше соседей — порядок слов не ломается
+      const hi=i<sync.marks.length-1?sync.marks[i+1]-0.01:trackDur();
+      sync.marks[i]=Math.min(Math.max(t,lo),Math.max(lo,hi));
+      positionDots();
+    });
+    el.addEventListener('pointerup',()=>{
+      if(!keyDrag||keyDrag.el!==el)return;
+      const moved=keyDrag.moved,snap=keyDrag.snap;keyDrag=null;
+      if(moved){pushSnap(snap);renderDots();return;}                        // перенос: в отмену — снимок ДО переноса, обновить подписи
+      openKeyEditor(i,el);                                                  // просто клик = правка (удаление — правый клик / контекст-меню)
+    });
+    el.addEventListener('pointercancel',()=>{if(keyDrag&&keyDrag.el===el)keyDrag=null;});
+    el.addEventListener('contextmenu',e=>{e.preventDefault();e.stopPropagation();showKeyMenu(i,e.clientX,e.clientY);});
+    tlDots.appendChild(el);keyEls.push(el);
+  });
+  positionDots();
+}
+/* ---- отмена (Ctrl+Z): снимки состояния разметки/ключевых кадров ---- */
+const undoStack=[],UNDO_MAX=80;
+function snapSync(){return {units:sync.units.slice(),marks:sync.marks.slice(),
+  lineOf:sync.lineOf.slice(),anims:sync.anims.slice(),idx:sync.idx,anim:S.anim};}
+function pushSnap(s){undoStack.push(s);if(undoStack.length>UNDO_MAX)undoStack.shift();}
+function pushHistory(){pushSnap(snapSync());}                                  // зови ДО изменения
+function undo(){
+  if(!undoStack.length)return;
+  const s=undoStack.pop();
+  sync.units=s.units.slice();sync.marks=s.marks.slice();
+  sync.lineOf=s.lineOf.slice();sync.anims=s.anims.slice();
+  sync.idx=Math.min(s.idx,sync.units.length);S.anim=s.anim;
+  hideKeyPopover();hideKeyMenu();
+  refreshLineTexts();renderDots();renderTape();
+  updateSizeGroup();updateGlitchGroup();
+  if(typeof refreshAnimScope==='function')refreshAnimScope();
+}
+document.addEventListener('keydown',e=>{ // Ctrl/Cmd+Z — отмена последнего действия (e.code — не зависит от раскладки)
+  if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&!e.altKey&&e.code==='KeyZ'){
+    const el=document.activeElement;
+    if(el&&(el.tagName==='INPUT'||el.tagName==='TEXTAREA'||el.isContentEditable))return; // в полях — родная отмена текста
+    e.preventDefault();undo();
+  }
+});
+/* ---- контекст-меню ромбика: правый клик / тап двумя пальцами → «Удалить ключевой кадр» ---- */
+let keyMenu=null;
+function hideKeyMenu(){if(keyMenu){keyMenu.remove();keyMenu=null;}}
+function showKeyMenu(i,clientX,clientY){
+  hideKeyMenu();hideKeyPopover();
+  keyMenu=document.createElement('div');keyMenu.className='keymenu';
+  const b=document.createElement('button');b.type='button';b.textContent='Удалить ключевой кадр';
+  b.addEventListener('pointerdown',ev=>{ev.preventDefault();ev.stopPropagation();hideKeyMenu();deleteKey(i);});
+  keyMenu.appendChild(b);document.body.appendChild(keyMenu);
+  const mw=keyMenu.offsetWidth||200,mh=keyMenu.offsetHeight||42;
+  keyMenu.style.left=Math.max(8,Math.min(clientX,innerWidth-mw-8))+'px';
+  keyMenu.style.top=Math.max(8,Math.min(clientY,innerHeight-mh-8))+'px';
+}
+document.addEventListener('pointerdown',e=>{if(keyMenu&&!keyMenu.contains(e.target))hideKeyMenu();},true);
+window.addEventListener('wheel',()=>hideKeyMenu(),{passive:true});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')hideKeyMenu();});
+
+/* ---- ключи: удалить и создать ---- */
+function padAnims(){while(sync.anims.length<sync.marks.length)sync.anims.push('');} // держим anims той же длины, что и marks — иначе splice в середине разъезжается
+function deleteKey(i){
+  if(i<0||i>=sync.marks.length)return;
+  pushHistory();
+  hideKeyPopover();hideKeyMenu();padAnims();
+  sync.marks.splice(i,1);sync.units.splice(i,1);sync.lineOf.splice(i,1);sync.anims.splice(i,1);
+  if(sync.idx>i)sync.idx--;
+  refreshLineTexts();renderTape();
+}
+function createKeyAt(t){
+  t=Math.min(Math.max(0,t-audioOffset),trackDur()); // t приходит в координатах таймлайна, ключи живут на аудио-клипе
+  if(S.sync==='off'){S.sync='word';syncControls();} // ключ без включённого синхро не виден в кадре
+  pushHistory();
+  let i=0;while(i<sync.marks.length&&sync.marks[i]<=t)i++;
+  const li=i>0?(sync.lineOf[i-1]||0):(sync.lineOf[i]||0);
+  padAnims();
+  sync.marks.splice(i,0,t);sync.units.splice(i,0,'···');sync.lineOf.splice(i,0,li);sync.anims.splice(i,0,'');
+  if(sync.idx>=i)sync.idx++;
+  refreshLineTexts();renderTape();
+  const el=keyEls[i];if(el)openKeyEditor(i,el); // сразу спросить слово
+}
+tlBody.addEventListener('dblclick',e=>{
+  if(e.target.closest('.tlkey'))return;
+  if(!trackDur())return;
+  const r=tlBody.getBoundingClientRect();
+  const p=Math.min(1,Math.max(0,(e.clientX-r.left)/r.width));
+  createKeyAt(snapToGrid(view.t0+p*view.span));
+});
+function positionDots(){ // ромбики двигаются вместе с зумом/прокруткой и сдвигом аудио; за краем — прячем
+  const d=trackDur();if(!d)return;
+  for(let i=0;i<keyEls.length;i++){
+    const p=(sync.marks[i]+audioOffset-view.t0)/view.span,el=keyEls[i];if(!el)continue;
+    if(p<-0.03||p>1.03)el.style.display='none';
+    else{el.style.display='';el.style.left=(p*100)+'%';}
+  }
+}
+
+/* ---- единый транспорт: таймлайн = видео с нуля, аудио-клип со сдвигом audioOffset ---- */
+function seekAll(t){
+  const D=tlDur();if(!D)return;
+  t=Math.min(Math.max(0,t),D);
+  const wasPlaying=isPlaying();
+  vT=t;
+  if(t>=audioOffset){ // внутри аудио-клипа: аудио снова клок
+    audioEl.currentTime=t-audioOffset;
+    if(wasPlaying&&preRoll){preRoll=false;audioEl.play().catch(()=>{});}
+  }else{              // преролл до старта аудио: аудио молчит на нуле
+    if(!audioEl.paused)audioEl.pause();
+    audioEl.currentTime=0;
+    preRoll=wasPlaying;
+  }
+  if(S.bg==='video'&&S.hasVideo&&bgvideo.duration)bgvideo.currentTime=t%bgvideo.duration;
+}
+function playAll(){
+  if(!audioEl.src)return;ensureAudioGraph();applyRate(audioEl);
+  vLast=performance.now();
+  if(vT>=audioOffset){if(audioEl.paused){audioEl.currentTime=Math.max(0,vT-audioOffset);audioEl.play().catch(()=>{});}}
+  else preRoll=true; // часы сами доведут до старта аудио
+  if(S.bg==='video'&&S.hasVideo){bgvideo.currentTime=tNow()%(bgvideo.duration||1e9);applyRate(bgvideo);bgvideo.play().catch(()=>{});}
+  followSuspended=false;
+}
+function pauseAll(){if(!audioEl.paused)vT=audioOffset+audioEl.currentTime;preRoll=false;audioEl.pause();if(S.hasVideo)bgvideo.pause();}
+function toggleTransport(){if(!audioEl.src)return;isPlaying()?pauseAll():playAll();}
+tlPlay.onclick=()=>{tlPlay.blur();toggleTransport();};
+
+/* ---- правка слова в поповере над ромбиком ---- */
+let popover=null,popIdx=-1;
+function refreshLineTexts(){ // пересобрать тексты строк из текущих units (для стабильного кегля в режиме «строками»)
+  const lt=[];
+  for(let i=0;i<sync.units.length;i++){const li=sync.lineOf[i]||0;(lt[li]=lt[li]||[]).push(sync.units[i]);}
+  sync.lineTexts=lt.map(a=>a?a.join(' '):'');
+}
+function hideKeyPopover(){if(popover){const p=popover;popover=null;popIdx=-1;p.remove();}}
+function commitKeyEdit(val){val=(val||'').trim();
+  if(popIdx>=0&&val&&val!==sync.units[popIdx]){pushHistory();sync.units[popIdx]=val;refreshLineTexts();renderTape();}
+  hideKeyPopover();}
+function openKeyEditor(i,el){
+  ensureAudioGraph();
+  pauseAll();                          // трек встаёт — аудио и видео вместе
+  seekAll(audioOffset+Math.max(0,sync.marks[i]));  // плейхед на слово: в кадре видно, что правишь
+  followSuspended=true;
+  showKeyPopover(i,el);
+}
+function showKeyPopover(i,el){
+  hideKeyPopover();popIdx=i;
+  popover=document.createElement('div');popover.className='keypop';
+  const inp=document.createElement('input');inp.type='text';inp.value=sync.units[i]||'';
+  inp.setAttribute('aria-label','текст ключевого кадра');
+  popover.appendChild(inp);
+  const del=document.createElement('button');del.type='button';del.className='keydel';del.textContent='✕';
+  del.title='удалить ключевой кадр';
+  del.addEventListener('pointerdown',ev=>{ev.preventDefault();ev.stopPropagation();deleteKey(popIdx);}); // preventDefault: инпут не блюрится раньше удаления
+  popover.appendChild(del);
+  document.body.appendChild(popover);
+  const r=el.getBoundingClientRect();
+  const place=()=>{const pw=popover.offsetWidth||180;let L=r.left+r.width/2-pw/2;
+    L=Math.max(8,Math.min(L,innerWidth-pw-8));popover.style.left=L+'px';popover.style.top=(r.top-8)+'px';};
+  place();requestAnimationFrame(place);
+  inp.focus();inp.select();
+  inp.addEventListener('keydown',ev=>{ev.stopPropagation();
+    if(ev.key==='Enter'){ev.preventDefault();commitKeyEdit(inp.value);}
+    else if(ev.key==='Escape'){ev.preventDefault();hideKeyPopover();}});
+  inp.addEventListener('blur',()=>{if(popover)commitKeyEdit(inp.value);});
+}
+
+/* ---- линейка сверху = курсор (безопасная зона, мимо ромбиков) ---- */
+function seekAtClientX(clientX){const r=tlBody.getBoundingClientRect();
+  const p=Math.min(1,Math.max(0,(clientX-r.left)/r.width));seekAll(view.t0+p*view.span);}
+let scrubbing=false;
+tlRuler.addEventListener('pointerdown',e=>{if(!trackDur())return;scrubbing=true;followSuspended=true;
+  try{tlRuler.setPointerCapture(e.pointerId);}catch(_){}seekAtClientX(e.clientX);});
+tlRuler.addEventListener('pointermove',e=>{if(scrubbing)seekAtClientX(e.clientX);});
+tlRuler.addEventListener('pointerup',()=>{scrubbing=false;});
+tlRuler.addEventListener('pointercancel',()=>{scrubbing=false;});
+
+/* ---- тело дорожки: тап = перемотка, драг = панорама ---- */
+let panning=false,panX=0,panT0=0,panMoved=false;
+tlBody.addEventListener('pointerdown',e=>{
+  if(e.target.closest('.tlkey'))return; // клик по ромбику обработает он сам
+  if(!trackDur())return;
+  panning=true;panMoved=false;panX=e.clientX;panT0=view.t0;
+  try{tlBody.setPointerCapture(e.pointerId);}catch(_){}
+});
+tlBody.addEventListener('pointermove',e=>{
+  if(!panning)return;
+  const dx=e.clientX-panX;if(Math.abs(dx)>3)panMoved=true;
+  const r=tlBody.getBoundingClientRect();
+  view.t0=panT0-dx/r.width*view.span;clampView();followSuspended=true;
+});
+tlBody.addEventListener('pointerup',e=>{
+  if(!panning)return;panning=false;
+  if(!panMoved){seekAtClientX(e.clientX);followSuspended=true;} // не таскали — это тап, перемотка
+});
+tlBody.addEventListener('pointercancel',()=>{panning=false;});
+
+/* ---- дорожка видео: тап = перемотка ---- */
+tlVideo.addEventListener('pointerdown',e=>{if(!tlDur())return;followSuspended=true;seekAtClientX(e.clientX);});
+
+/* ---- аудио-клип: лонг-тап (≈0.25 с) поднимает клип, тянешь — сдвиг с магнитом к старту видео ---- */
+let clipDrag=null;
+tlAClip.addEventListener('pointerdown',e=>{
+  if(!trackDur())return;
+  e.stopPropagation();
+  clipDrag={x0:e.clientX,off0:audioOffset,pan0:view.t0,active:false,moved:false,
+    timer:setTimeout(()=>{if(clipDrag){clipDrag.active=true;tlAClip.classList.add('lift');followSuspended=true;}},250)};
+  try{tlAClip.setPointerCapture(e.pointerId);}catch(_){}
+});
+tlAClip.addEventListener('pointermove',e=>{
+  if(!clipDrag)return;
+  const dx=e.clientX-clipDrag.x0,r=tlBody.getBoundingClientRect();
+  if(Math.abs(dx)>4)clipDrag.moved=true;
+  if(!clipDrag.active){ // клип ещё не поднят: горизонтальный жест = обычная панорама дорожки
+    if(clipDrag.moved){
+      if(clipDrag.timer){clearTimeout(clipDrag.timer);clipDrag.timer=0;}
+      view.t0=clipDrag.pan0-dx/r.width*view.span;clampView();followSuspended=true;
+    }
+    return;
+  }
+  let off=clipDrag.off0+dx/r.width*view.span;
+  const snapped=Math.abs(off)/view.span*r.width<=10; // магнит: близко к старту видео — прилипает к 0
+  audioOffset=snapped?0:Math.max(0,off);
+  tlAClip.classList.toggle('snap',snapped);
+  waveKey='';clampView();
+});
+function endClipDrag(e,cancelled){
+  if(!clipDrag)return;
+  const was=clipDrag;clipDrag=null;
+  if(was.timer)clearTimeout(was.timer);
+  tlAClip.classList.remove('lift');tlAClip.classList.remove('snap');
+  if(was.active)seekAll(Math.min(tNow(),tlDur()));  // пересчитать позицию под новый сдвиг
+  else if(!was.moved&&!cancelled&&e){seekAtClientX(e.clientX);followSuspended=true;} // просто тап по клипу = перемотка
+}
+tlAClip.addEventListener('pointerup',e=>endClipDrag(e,false));
+tlAClip.addEventListener('pointercancel',e=>endClipDrag(e,true));
+
+/* ---- трекпад MacBook: щипок (ctrl+wheel) = зум к курсору, два пальца вбок = прокрутка ---- */
+function zoomTo(newSpan,anchorT,anchorP){
+  const d=tlDur()||1;
+  view.span=Math.min(Math.max(newSpan,MIN_SPAN),d);
+  view.t0=anchorT-anchorP*view.span;clampView();followSuspended=true;syncZoomSlider();
+}
+tl.addEventListener('wheel',e=>{
+  if(!trackDur())return;e.preventDefault();
+  if(e.ctrlKey){ // трекпад-щипок приходит как wheel c ctrlKey
+    const r=tlBody.getBoundingClientRect();const p=Math.min(1,Math.max(0,(e.clientX-r.left)/r.width));
+    zoomTo(view.span*Math.exp(e.deltaY*0.01),view.t0+p*view.span,p);
+  }else{
+    const dom=Math.abs(e.deltaX)>Math.abs(e.deltaY)?e.deltaX:e.deltaY;
+    view.t0+=dom/tlBody.clientWidth*view.span;clampView();followSuspended=true;
+  }
+},{passive:false});
+// Safari-жест (бонус к трекпад-щипку)
+tl.addEventListener('gesturestart',e=>{e.preventDefault();tl._gs=view.span;});
+tl.addEventListener('gesturechange',e=>{e.preventDefault();if(!tl._gs)return;zoomTo(tl._gs/e.scale,view.t0+view.span*0.5,0.5);});
+
+/* ---- кнопки/ползунок зума ---- */
+function syncZoomSlider(){const d=tlDur()||1;const mz=maxZoom();const z=d/Math.max(view.span,MIN_SPAN);
+  tlZoom.value=Math.round((mz>1?Math.log(z)/Math.log(mz):0)*1000);}
+function applyZoomValue(v){const d=tlDur()||1;const z=Math.pow(maxZoom(),v);zoomTo(d/z,view.t0+view.span*0.5,0.5);}
+tlZoom.addEventListener('input',e=>applyZoomValue(e.target.value/1000));
+tlZoomIn.onclick=()=>zoomTo(view.span/1.5,view.t0+view.span*0.5,0.5);
+tlZoomOut.onclick=()=>zoomTo(view.span*1.5,view.t0+view.span*0.5,0.5);
+
+/* ---- скорость дорожки: магнитная сетка 0.05, крупнее метки 0.1, клик по значению = 1× ---- */
+const tlSpeed=document.getElementById('tlSpeed'),tlSpeedVal=document.getElementById('tlSpeedVal');
+let speed=1;
+function applyRate(el){ // единая установка скорости: на 0.25× и ниже гасим pitch-preservation — иначе тайм-стретчер трещит на медленной скорости
+  try{el.playbackRate=speed;}catch(_){}
+  const pp=speed>0.25;
+  el.preservesPitch=pp;el.mozPreservesPitch=pp;el.webkitPreservesPitch=pp;
+}
+(function buildSpeedTicks(){const tk=document.getElementById('spTicks'),lo=0.1,hi=2,step=0.05;
+  for(let v=lo;v<=hi+1e-9;v+=step){const val=Math.round(v*100)/100,frac=(val-lo)/(hi-lo);
+    const t=document.createElement('i');
+    if(Math.abs(val-1)<1e-6)t.className='one';           // 1× — опорная метка
+    else if(Math.abs(Math.round(val*10)-val*10)<1e-6)t.className='maj'; // кратно 0.1 — крупнее
+    t.style.left='calc(8px + '+frac.toFixed(4)+'*(100% - 16px))';
+    tk.appendChild(t);}
+})();
+function applySpeed(v){speed=Math.min(2,Math.max(0.1,Math.round(v*20)/20)); // держим на сетке 0.05
+  applyRate(audioEl);
+  if(S.hasVideo)applyRate(bgvideo);
+  tlSpeed.value=speed;
+  tlSpeedVal.textContent=speed.toFixed(2)+'×';
+  tlSpeedVal.classList.toggle('act',Math.abs(speed-1)>1e-6);
+  refreshAutoOffset();} // сдвиг появления пересчитывается под новую скорость (видно сразу)
+tlSpeed.addEventListener('input',e=>applySpeed(parseFloat(e.target.value)));
+tlSpeedVal.addEventListener('click',()=>applySpeed(1));
+
+audioEl.addEventListener('loadedmetadata',()=>{resetView();renderDots();applyRate(audioEl);});
+
+let lastFmt=S.fmt;
+
+/* ================= запись ================= */
+function pickMime(){
+  const c=['video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'];
+  for(const m of c)if(MediaRecorder.isTypeSupported(m))return m;
+  return '';
+}
+let rec=null,chunks=[],recMode='live';
+let lastBlob=null,lastExt='webm'; // готовый ролик ждёт кнопку «сохранить весь результат»
+function startRecorder(mode){
+  recMode=mode;
+  lastBlob=null; // новая запись — прошлый неспасённый результат сбрасываем
+  const cs=cv.captureStream(30);
+  const tracks=[...cs.getVideoTracks()];
+  ensureAudioGraph();
+  if(audioDest)tracks.push(...audioDest.stream.getAudioTracks());
+  const mime=pickMime();
+  try{rec=new MediaRecorder(new MediaStream(tracks),mime?{mimeType:mime}:undefined);}
+  catch(e){alert('запись не завелась — попробуй chrome');return false;}
+  chunks=[];
+  rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data);};
+  rec.onstop=()=>{
+    // стоп только останавливает и держит результат; скачивание — отдельной кнопкой
+    lastBlob=new Blob(chunks,{type:rec.mimeType||'video/webm'});
+    lastExt=(rec.mimeType||'').includes('mp4')?'mp4':'webm';
+    audioEl.pause();
+    if(recMode==='video'){bgvideo.loop=true;bgvideo.onended=null;bgvideo.pause();}
+    rec=null;
+    updateActionUI();
+  };
+  rec.start();
+  updateActionUI();
+  return true;
+}
+document.getElementById('saveBtn').onclick=()=>{
+  if(!lastBlob)return;
+  const a=document.createElement('a');a.href=URL.createObjectURL(lastBlob);
+  a.download='brat_'+Date.now()+'.'+lastExt;a.click();
+};
+function playFromStart(){
+  animStart=performance.now();
+  if(sync.marking)stopMarking(false); // превью/запись выключают режим разметки
+  ensureAudioGraph();
+  if(S.bg==='video'&&S.hasVideo)bgvideo.muted=!S.vidSound;
+  if(audioEl.src){seekAll(0);playAll();} // старт с нуля таймлайна: сначала видео, аудио вступит после audioOffset
+  else if(S.bg==='video'&&S.hasVideo){bgvideo.currentTime=0;bgvideo.play().catch(()=>{});}
+}
+document.getElementById('playBtn').onclick=playFromStart;
+document.getElementById('recBtn').onclick=()=>{
+  if(!CAN_REC)return;
+  playFromStart();
+  startRecorder('live');
+};
+document.getElementById('pauseBtn').onclick=()=>{
+  if(!rec)return;
+  const btn=document.getElementById('pauseBtn');
+  if(rec.state==='recording'){
+    rec.pause();audioEl.pause();
+    if(S.bg==='video'&&S.hasVideo)bgvideo.pause();
+    btn.textContent='▶ продолжить';
+  }else if(rec.state==='paused'){
+    rec.resume();audioEl.play().catch(()=>{});
+    if(S.bg==='video'&&S.hasVideo)bgvideo.play().catch(()=>{});
+    btn.textContent='⏸ пауза';
+  }
+};
+document.getElementById('stopBtn').onclick=()=>{if(rec&&rec.state!=='inactive')rec.stop();};
+
+/* мобильные кнопки — те же обработчики, что и на десктопе */
+document.getElementById('mPlay').onclick=()=>{audioEl.src?toggleTransport():playFromStart();};
+document.getElementById('mRec').onclick=()=>document.getElementById('recBtn').click();
+document.getElementById('mPause').onclick=function(){document.getElementById('pauseBtn').click();
+  this.textContent=document.getElementById('pauseBtn').textContent.indexOf('▶')===0?'▶':'⏸';};
+document.getElementById('mStop').onclick=()=>document.getElementById('stopBtn').click();
+document.getElementById('mSaveBtn').onclick=()=>document.getElementById('saveBtn').click();
+document.getElementById('mKey').onclick=()=>{ // ключевой кадр там, где стоит плейхед
+  if(!trackDur()){alert('сначала загрузи музыку — ключевые кадры живут на аудио-дорожке');return;}
+  createKeyAt(snapToGrid(tNow()));
+};
+
+/* запись поверх своего видео: ровно один проход, стоп сам */
+document.getElementById('recVideo').onclick=()=>{
+  if(!CAN_REC||!S.hasVideo)return;
+  if(S.bg!=='video'){S.bg='video';syncControls();}
+  bgvideo.loop=false;
+  bgvideo.onended=()=>{if(rec&&rec.state!=='inactive')rec.stop();};
+  playFromStart();
+  startRecorder('video');
+};
+document.getElementById('vidSound').onchange=e=>{
+  S.vidSound=e.target.checked;
+  bgvideo.muted=!S.vidSound;
+  if(S.vidSound)ensureAudioGraph(); // жест пользователя — можно строить граф
+};
+
+function updateActionUI(){
+  const recording=!!rec&&rec.state!=='inactive';
+  const recBtn=document.getElementById('recBtn');
+  document.getElementById('recRow').classList.toggle('hide',recording);
+  document.getElementById('recCtrl').classList.toggle('hide',!(recording&&recMode==='live'));
+  document.getElementById('recSaveRow').classList.toggle('hide',!(lastBlob&&!recording)); // готовый ролик ждёт сохранения
+  recBtn.classList.toggle('recording',recording);
+  document.getElementById('pauseBtn').textContent='⏸ пауза';
+  document.getElementById('recVideo').disabled=!CAN_REC||recording||!S.hasVideo;
+  if(recording&&recMode!=='live'){
+    document.getElementById('recCtrl').classList.remove('hide');
+    document.getElementById('pauseBtn').classList.add('hide');
+  }else{
+    document.getElementById('pauseBtn').classList.remove('hide');
+  }
+  // мобильные зеркала: ряд под сценой + «сохранить на устройство» в шапке
+  document.getElementById('mRec').classList.toggle('hide',recording||!CAN_REC);
+  document.getElementById('mPause').classList.toggle('hide',!(recording&&recMode==='live'));
+  document.getElementById('mStop').classList.toggle('hide',!recording);
+  document.getElementById('mPause').textContent='⏸';
+  document.getElementById('mSaveBtn').disabled=!(lastBlob&&!recording);
+}
+if(!CAN_REC){
+  document.getElementById('recRow').classList.add('hide');
+  document.getElementById('noRec').classList.remove('hide');
+  document.getElementById('recVideo').classList.add('hide');
+}
+updateActionUI();
+
+/* ================= контролы ================= */
+function chipGroup(id,fn){
+  document.getElementById(id).addEventListener('click',e=>{
+    const t=e.target.closest('.chip');if(!t)return;
+    document.getElementById(id).querySelectorAll('.chip').forEach(c=>c.classList.remove('active'));
+    t.classList.add('active');fn(t);
+  });
+}
+// зашакаливание: у каждого стиля СВОЯ сила — чип выбирает стиль, ползунок задаёт его силу; >0 = стиль в миксе
+const SHAKAL_NAMES={pixels:'пиксели',smear:'мыло',dither:'дизер',blocks:'блоки',noise:'шум',crush:'пережим'};
+let shakalSel='pixels';
+function refreshShakalUI(){
+  document.getElementById('shakalChips').querySelectorAll('.chip').forEach(c=>{
+    const v=c.dataset.sh,lvv=S.shakalLv[v]|0;
+    c.classList.toggle('active',v===shakalSel);
+    c.querySelector('.shv').textContent=lvv>0?lvv:'';
+  });
+  document.getElementById('shakalLv').value=S.shakalLv[shakalSel]|0;
+  document.getElementById('shakalLvVal').textContent=S.shakalLv[shakalSel]|0;
+  document.getElementById('shakalSelName').textContent=SHAKAL_NAMES[shakalSel];
+}
+document.getElementById('shakalChips').addEventListener('click',e=>{
+  const t=e.target.closest('.chip');if(!t)return;
+  shakalSel=t.dataset.sh;refreshShakalUI();
+});
+document.getElementById('shakalLv').addEventListener('input',e=>{S.shakalLv[shakalSel]=+e.target.value;refreshShakalUI();});
+document.getElementById('shakalReset').onclick=()=>{for(const k in S.shakalLv)S.shakalLv[k]=0;refreshShakalUI();};
+chipGroup('reactChips',t=>S.react=t.dataset.r);
+chipGroup('syncChips',t=>S.sync=t.dataset.s); // метки везде по словам — режимы просто меняют показ, разметка живёт
+chipGroup('horizChips',t=>S.syncHoriz=t.dataset.h==='horiz');
+chipGroup('fmtChips',t=>{S.fmt=t.dataset.fmt;lastFmt=S.fmt;setFormat();});
+/* анимация: общая (ко всему тексту) или по активному ключу под плейхедом */
+const animChipsEl=document.getElementById('animChips'),animScopeInfoEl=document.getElementById('animScopeInfo');
+function setAnimChipsActive(val){animChipsEl.querySelectorAll('.chip').forEach(c=>c.classList.toggle('active',c.dataset.an===val));}
+function activeAnimKey(){ // ключ под плейхедом (как в draw), -1 если нет
+  if(S.sync==='off'||!sync.units.length)return -1;
+  const ct=tNow()-audioOffset;let k=-1;
+  for(let i=0;i<sync.marks.length;i++){if(sync.marks[i]+sync.offset<=ct)k=i;else break;}
+  return k;
+}
+function refreshAnimScope(){
+  if(animScope==='key'){
+    const k=activeAnimKey();
+    if(k>=0){
+      animChipsEl.classList.remove('dim');
+      setAnimChipsActive(sync.anims[k]||'none');
+      animScopeInfoEl.textContent='ключ «'+(sync.units[k]||'···')+'» ('+(k+1)+'/'+sync.marks.length+') · '+(sync.anims[k]?'своя анимация':'наследует общую');
+    }else{
+      animChipsEl.classList.add('dim');
+      setAnimChipsActive(S.anim);
+      animScopeInfoEl.textContent=S.sync==='off'?'включи синхро и подведи плейхед к ключу':'подведи плейхед к ключу (сейчас — до первого)';
+    }
+  }else{
+    animChipsEl.classList.remove('dim');
+    setAnimChipsActive(S.anim);
+    animScopeInfoEl.textContent='анимация применяется ко всему тексту';
+  }
+}
+function updateGlitchGroup(){ // настройки глитча видны, когда глитч где-то выбран (общий или по ключу)
+  const on=S.anim==='glitch'||sync.anims.includes('glitch');
+  document.getElementById('glitchGroup').classList.toggle('hide',!on);
+}
+chipGroup('animScopeChips',t=>{animScope=t.dataset.scope;refreshAnimScope();});
+animChipsEl.addEventListener('click',e=>{
+  const t=e.target.closest('.chip');if(!t)return;
+  const val=t.dataset.an;animStart=performance.now();
+  if(animScope==='key'){
+    const k=activeAnimKey();if(k<0)return; // цели нет — чипы погашены
+    if((sync.anims[k]||'none')!==val)pushHistory();
+    padAnims();sync.anims[k]=val;renderDots();refreshAnimScope(); // renderDots рисует точку-метку на ключе
+  }else{
+    if(S.anim!==val)pushHistory();
+    S.anim=val;refreshAnimScope();updateSizeGroup();
+  }
+  updateGlitchGroup();
+});
+document.getElementById('animReset').onclick=()=>{
+  if(!confirm('Сбросить всю анимацию текста — и общую, и все пер-ключевые?'))return;
+  pushHistory();
+  S.anim='none';sync.anims=[];animScope='all';animStart=performance.now();
+  document.getElementById('animScopeChips').querySelectorAll('.chip').forEach(c=>c.classList.toggle('active',c.dataset.scope==='all'));
+  refreshAnimScope();renderDots();updateSizeGroup();updateGlitchGroup();
+};
+chipGroup('bgChips',t=>{
+  S.bg=t.dataset.bg;
+  document.getElementById('bgImageGroup').classList.toggle('hide',S.bg!=='image');
+  document.getElementById('bgVideoGroup').classList.toggle('hide',S.bg!=='video');
+  if(S.bg==='video'&&S.hasVideo)bgvideo.play().catch(()=>{});
+});
+function bindRange(id,key,scale,fmt){
+  const el=document.getElementById(id),out=document.getElementById(id+'Val');
+  el.addEventListener('input',()=>{
+    S[key]=el.value*scale;
+    if(out)out.textContent=fmt?fmt(S[key]):S[key];
+    if(key==='squeeze')fitCache.key='';
+  });
+}
+bindRange('size','size',1);
+bindRange('squeeze','squeeze',0.01,v=>v.toFixed(2));
+bindRange('blur','blur',1);
+bindRange('outline','outline',1);
+bindRange('dim','dim',1,v=>v+'%');
+bindRange('grain','grain',1,v=>v+'%');
+bindRange('vhs','vhs',1,v=>v+'%');
+bindRange('scratch','scratch',1,v=>v+'%');
+bindRange('flicker','flicker',1,v=>v+'%');
+bindRange('vig','vig',1,v=>v+'%');
+bindRange('glStrength','glStrength',1);
+bindRange('glShake','glShake',1);
+bindRange('glArt','glArt',1);
+bindRange('glNoise','glNoise',1);
+document.getElementById('shakalTint').addEventListener('input',e=>S.shakalTint=e.target.value);
+document.getElementById('lower').onchange=e=>{S.lower=e.target.checked;fitCache.key='';};
+document.getElementById('strike').onchange=e=>S.strike=e.target.checked;
+document.getElementById('mirror').onchange=e=>S.mirror=e.target.checked;
+document.getElementById('autofit').onchange=e=>{S.autoFit=e.target.checked;fitCache.key='';updateSizeGroup();};
+function updateSizeGroup(){
+  // размер всегда виден; при авто-подгоне приглушён, но потянешь ползунок — авто выключится
+  document.getElementById('sizeGroup').classList.toggle('muted',S.autoFit);
+}
+// потянул «размер» — значит хочет ручной размер: выключаем авто-подгон
+document.getElementById('size').addEventListener('input',()=>{
+  if(S.autoFit){S.autoFit=false;document.getElementById('autofit').checked=false;fitCache.key='';updateSizeGroup();}
+});
+// выбор шрифта ролика
+document.getElementById('fontFamily').addEventListener('change',e=>{S.font=e.target.value;fitCache.key='';});
+
+document.getElementById('textColor').addEventListener('input',e=>S.textColor=e.target.value);
+document.getElementById('outlineColor').addEventListener('input',e=>S.outlineColor=e.target.value);
+
+/* полноэкранный редактор текста: #text — источник правды, модалка пишет в него живьём */
+(function(){
+  const modal=document.getElementById('textModal'),big=document.getElementById('textBig'),
+        small=document.getElementById('text'),count=document.getElementById('textCount'),
+        openBtn=document.getElementById('textExpand'),closeBtn=document.getElementById('textModalClose');
+  function stat(v){
+    const chars=v.length, lines=v.split('\n').length;
+    count.textContent=chars+' симв · '+lines+(lines%10===1&&lines%100!==11?' строка':(lines%10>=2&&lines%10<=4&&(lines%100<10||lines%100>=20)?' строки':' строк'));
+  }
+  function open(){
+    big.value=small.value;stat(big.value);
+    modal.classList.remove('hide');
+    fitCache.key='';
+    requestAnimationFrame(()=>{big.focus();big.setSelectionRange(big.value.length,big.value.length);});
+  }
+  function close(){modal.classList.add('hide');small.focus();}
+  openBtn.addEventListener('click',open);
+  closeBtn.addEventListener('click',close);
+  big.addEventListener('input',()=>{small.value=big.value;fitCache.key='';stat(big.value);}); // живьём в превью
+  // закрытие только крестиком или Esc — клик по фону НЕ закрывает
+  document.addEventListener('keydown',e=>{if(e.code==='Escape'&&!modal.classList.contains('hide')){e.preventDefault();close();}});
+})();
+
+function syncControls(){
+  document.getElementById('autofit').checked=S.autoFit;
+  document.getElementById('size').value=S.size;document.getElementById('sizeVal').textContent=S.size;
+  document.getElementById('squeeze').value=Math.round(S.squeeze*100);document.getElementById('squeezeVal').textContent=S.squeeze.toFixed(2);
+  document.getElementById('blur').value=S.blur;document.getElementById('blurVal').textContent=S.blur;
+  document.getElementById('lower').checked=S.lower;
+  document.getElementById('strike').checked=S.strike;
+  document.getElementById('mirror').checked=S.mirror;
+  document.getElementById('textColor').value=/^#/.test(S.textColor)?S.textColor:'#ffffff';
+  document.getElementById('outline').value=S.outline;document.getElementById('outlineVal').textContent=S.outline;
+  document.getElementById('outlineColor').value=/^#/.test(S.outlineColor)?S.outlineColor:'#000000';
+  document.getElementById('dim').value=S.dim;document.getElementById('dimVal').textContent=S.dim+'%';
+  document.getElementById('grain').value=S.grain;document.getElementById('grainVal').textContent=S.grain+'%';
+  document.getElementById('vhs').value=S.vhs;document.getElementById('vhsVal').textContent=S.vhs+'%';
+  document.getElementById('scratch').value=S.scratch;document.getElementById('scratchVal').textContent=S.scratch+'%';
+  document.getElementById('flicker').value=S.flicker;document.getElementById('flickerVal').textContent=S.flicker+'%';
+  document.getElementById('vig').value=S.vig;document.getElementById('vigVal').textContent=S.vig+'%';
+  document.getElementById('shakalTint').value=/^#/.test(S.shakalTint)?S.shakalTint:'#4b8fb5';
+  document.getElementById('glStrength').value=S.glStrength;document.getElementById('glStrengthVal').textContent=S.glStrength;
+  document.getElementById('glShake').value=S.glShake;document.getElementById('glShakeVal').textContent=S.glShake;
+  document.getElementById('glArt').value=S.glArt;document.getElementById('glArtVal').textContent=S.glArt;
+  document.getElementById('glNoise').value=S.glNoise;document.getElementById('glNoiseVal').textContent=S.glNoise;
+  const setChips=(id,attr,val)=>document.getElementById(id).querySelectorAll('.chip').forEach(c=>c.classList.toggle('active',c.dataset[attr]===val));
+  setChips('fmtChips','fmt',S.fmt);
+  setChips('animChips','an',S.anim);setChips('bgChips','bg',S.bg);setChips('reactChips','r',S.react);setChips('syncChips','s',S.sync);
+  refreshShakalUI();
+  setChips('horizChips','h',S.syncHoriz?'horiz':'wrap');
+  document.getElementById('bgImageGroup').classList.toggle('hide',S.bg!=='image');
+  document.getElementById('bgVideoGroup').classList.toggle('hide',S.bg!=='video');
+  document.getElementById('vidSound').checked=!!S.vidSound;
+  bgvideo.muted=!S.vidSound;
+  updateSizeGroup();updateGlitchGroup();fitCache.key='';
+  if(typeof refreshAnimScope==='function')refreshAnimScope();
+}
+
+/* загрузки */
+function setupUpload(boxId,inputId,onFile){
+  const box=document.getElementById(boxId),inp=document.getElementById(inputId);
+  box.onclick=()=>inp.click();
+  inp.onchange=e=>{const f=e.target.files[0];if(f){onFile(f);box.classList.add('has');box.textContent=f.name.slice(0,28);}};
+}
+setupUpload('imgUpload','imgInput',f=>{
+  const r=new FileReader();
+  r.onload=ev=>{const im=new Image();im.onload=()=>S.img=im;im.src=ev.target.result;};
+  r.readAsDataURL(f);
+});
+setupUpload('vidUpload','vidInput',f=>{
+  bgvideo.src=URL.createObjectURL(f);bgvideo.load();S.hasVideo=true;
+  bgvideo.muted=!S.vidSound;bgvideo.loop=true;
+  bgvideo.onloadedmetadata=()=>{
+    document.getElementById('vidUpload').textContent=f.name.slice(0,20)+' · '+bgvideo.duration.toFixed(1)+' с';
+    tlVClip.textContent='🎬 '+f.name.slice(0,24);tlVClip.classList.add('has');
+    applyRate(bgvideo);
+    updateActionUI();
+  };
+  bgvideo.play().catch(()=>{});
+});
+setupUpload('audUpload','audInput',f=>{
+  audioEl.src=URL.createObjectURL(f);audioEl.load(); // граф жив: MediaElementSource привязан к элементу, новый src идёт через него
+  deck.classList.remove('hide');deckName.textContent=f.name;
+  audioOffset=0;preRoll=false;vT=0;tlAClip.classList.remove('hide'); // новый трек встаёт к старту видео
+  waveData=null;waveCanvas=null;waveKey='';view.span=0; // новый трек — вид пересоберётся на loadedmetadata
+  f.arrayBuffer() // волна для дорожки; выбор файла = жест, контекст можно создавать
+    .then(ab=>{ensureCtx();return audioCtx.decodeAudioData(ab);})
+    .then(ab=>{buildWave(ab);resetView();}) // волна готова — сразу пересобрать окно и ползунок
+    .catch(()=>{}); // без волны дорожка всё равно работает (плоская линия)
+});
+
+/* ===== навигация: десктоп — две колонки табов; мобайл — нижняя CapCut-навигация «корень ⇄ подпункты» ===== */
+const LEFT_TABS=['text','bg','sound'], RIGHT_TABS=['style','fx','font','shakal'];
+let leftTab='text', rightTab='style';
+/* корневые разделы и их подпункты: [tab, подпись, иконка]; тап по подпункту открывает шторку с секцией */
+const MROOTS=[
+  ['edit','edit','✂',[['bg','фон','🖼'],['style','стиль','🎨'],['font','шрифт','𝐀']]],
+  ['audio','аудио','♪',[['sound','музыка','♪']]],
+  ['text','текст','Т',[['text','текст','Т'],['mark','разметка','⏺'],['words','слова','≣']]],
+  ['fx','эффекты','✦',[['fx','движение','✦'],['shakal','шакал','▦']]],
+];
+let mRoot=null,mPanel=null;
+const mnavRoot=document.getElementById('mnavRoot'),mnavSub=document.getElementById('mnavSub'),mBack=document.getElementById('mBack');
+MROOTS.forEach(([id,label,icon])=>{
+  const b=document.createElement('button');b.type='button';b.dataset.root=id;
+  b.innerHTML='<span class="mi">'+icon+'</span><span class="ml">'+label+'</span>';
+  b.onclick=()=>{mRoot=id;mPanel=null;buildSub();applyNav();};
+  mnavRoot.appendChild(b);
+});
+function buildSub(){
+  mnavSub.innerHTML='';
+  const root=MROOTS.find(r=>r[0]===mRoot);if(!root)return;
+  root[3].forEach(([tab,label,icon])=>{
+    const b=document.createElement('button');b.type='button';b.dataset.tab=tab;
+    b.innerHTML='<span class="mi">'+icon+'</span><span class="ml">'+label+'</span>';
+    b.onclick=()=>{
+      mPanel=mPanel===tab?null:tab; // повторный тап закрывает шторку
+      if(LEFT_TABS.includes(tab))leftTab=tab;else if(RIGHT_TABS.includes(tab))rightTab=tab; // десктоп-состояние в согласии
+      applyNav();
+    };
+    mnavSub.appendChild(b);
+  });
+}
+mBack.onclick=()=>{mRoot=null;mPanel=null;applyNav();};
+function isMobileNav(){return window.matchMedia('(max-width:899px)').matches;}
+function applyNav(){
+  const secs=document.querySelectorAll('.sections section');
+  const dock=document.querySelector('.mark-dock'), marked=document.querySelector('.marked');
+  const leftBox=document.querySelector('.col-left .colscroll'), rightBox=document.querySelector('.col-right .colscroll');
+  if(isMobileNav()){ // шторка с одной активной секцией; «разметка»/«слова» — свои шторки
+    mnavRoot.classList.toggle('hide',!!mRoot);
+    mnavSub.classList.toggle('hide',!mRoot);
+    mBack.classList.toggle('hide',!mRoot);
+    const secTab=(mPanel==='mark'||mPanel==='words')?null:mPanel;
+    secs.forEach(s=>s.classList.toggle('active',!!secTab&&s.dataset.tab===secTab));
+    leftBox.classList.toggle('m-open',!!secTab&&LEFT_TABS.includes(secTab));
+    rightBox.classList.toggle('m-open',!!secTab&&RIGHT_TABS.includes(secTab));
+    dock.classList.toggle('m-open',mPanel==='mark');
+    marked.classList.toggle('m-open',mPanel==='words');
+    mnavSub.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.tab===mPanel));
+  }else{ // десктоп: по одной активной секции в каждой колонке, dock/слова видны всегда
+    [leftBox,rightBox,dock,marked].forEach(el=>el&&el.classList.remove('m-open'));
+    secs.forEach(s=>s.classList.toggle('active',s.dataset.tab===leftTab||s.dataset.tab===rightTab));
+    document.querySelectorAll('[data-nav=left] .chip').forEach(c=>c.classList.toggle('active',c.dataset.tab===leftTab));
+    document.querySelectorAll('[data-nav=right] .chip').forEach(c=>c.classList.toggle('active',c.dataset.tab===rightTab));
+  }
+}
+document.querySelector('[data-nav=left]').addEventListener('click',e=>{
+  const t=e.target.closest('.chip');if(!t)return;leftTab=t.dataset.tab;applyNav();});
+document.querySelector('[data-nav=right]').addEventListener('click',e=>{
+  const t=e.target.closest('.chip');if(!t)return;rightTab=t.dataset.tab;applyNav();});
+let navResizeT=0;
+window.addEventListener('resize',()=>{clearTimeout(navResizeT);navResizeT=setTimeout(applyNav,120);});
+applyNav();
+
+/* реальная высота экрана: в предпросмотре Файлов/QuickLook и старом Safari 100dvh больше видимой
+   области — нижняя навигация и текст на холсте уезжают под сгиб. Меряем innerHeight сами. */
+function setAppH(){
+  const h=window.innerHeight||document.documentElement.clientHeight;
+  if(h)document.documentElement.style.setProperty('--apph',h+'px');
+}
+setAppH();
+window.addEventListener('resize',setAppH);
+window.addEventListener('orientationchange',()=>{setAppH();setTimeout(setAppH,300);});
+if(window.visualViewport)window.visualViewport.addEventListener('resize',setAppH);
+
+/* ================= цикл ================= */
+function loop(){
+  draw(false);
+  tlFrame();
+  requestAnimationFrame(loop);
+}
+S.font=document.getElementById('fontFamily').value; // шрифт из селектора = источник правды
+updateSizeGroup(); // размер приглушён, пока включён авто-подгон
+refreshShakalUI(); // бейджи сил стилей и ползунок выбранного стиля
+setFormat();
+if(document.fonts)document.fonts.ready.then(()=>{fitCache.key='';});
+loop();
+</script>
+</body>
+</html>
